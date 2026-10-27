@@ -128,7 +128,8 @@ struct ProgressMathTests {
         #expect(strength.count == 1)
         #expect(strength.first?.value == ProgressMath.estimatedOneRepMax(weightKg: 100, reps: 5))
         #expect(ProgressCalculator.bestWeight(records, movementKey: "press") == 100)
-        #expect(ProgressCalculator.sessionVolumes(records).first?.value == 500 + 360 + 1000)
+        // 100×5 + 30×12 + 200×5. Literal directo: la igualdad de Decimal con sumas no normalizadas falla en Foundation.
+        #expect(ProgressCalculator.sessionVolumes(records).first?.value == 1860)
         let chest = ProgressCalculator.weeklyVolume(records, muscleGroup: .pecho)
         #expect(chest.map(\.value) == [1500])
         #expect(ProgressCalculator.movements(in: records).map(\.key) == ["curl", "press"])

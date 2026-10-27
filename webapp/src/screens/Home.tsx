@@ -1,0 +1,69 @@
+import { workoutByKey } from "../domain/catalog";
+import { formatWeight } from "../domain/numbers";
+import type { Profile } from "../domain/types";
+import { useStore } from "../ui/context";
+import { SectionLabel, Screen, Tile } from "../ui/components";
+import { InstallHint } from "./InstallHint";
+
+export function Home(props: { profile: Profile }) {
+  const store = useStore();
+  const suggestedKey = store.suggestedWorkoutKey(props.profile.id);
+  const suggested = suggestedKey ? workoutByKey(suggestedKey) : undefined;
+  const latest = store.metrics(props.profile.id).at(-1);
+  const backupDue = needsBackupReminder(store.settings.lastBackupAt, store.counts().sessions + store.counts().metrics);
+
+  return (
+    <Screen
+      title={props.profile.name}
+      leading={
+        <button class="link-button" onClick={() => void store.selectProfile(null)} data-testid="switch-profile">
+          Perfiles
+        </button>
+      }
+      trailing={
+        <a class="link-button" href="#/settings" data-testid="open-settings" aria-label="Ajustes">
+          Ajustes
+        </a>
+      }
+    >
+      <div class="home-header">
+        <SectionLabel text="Perfil activo" dot />
+        <div class="home-name">
+          <span data-testid="profile-name">{props.profile.name}</span>
+          <span aria-hidden="true">{props.profile.emoji}</span>
+        </div>
+      </div>
+      <InstallHint />
+      {backupDue ? (
+        <a class="notice" href="#/settings">
+          Hace tiempo que no guardas una copia de seguridad. Ve a Ajustes → Copia de seguridad.
+        </a>
+      ) : null}
+      <div class="stack">
+        <Tile
+          title="ENTRENE"
+          subtitle={suggested ? `Sugerido: ${suggested.title}` : "Registrar entrenamiento"}
+          icon="▲"
+          href="#/training"
+          testId="tile-training"
+        />
+        <Tile title="COMIDA" subtitle="Desayuno · comida · merienda · cena" icon="●" href="#/diet" testId="tile-diet" />
+        <Tile
+          title="MEJORA"
+          subtitle={latest ? `Último peso: ${formatWeight(latest.weightKg, store.settings.weightUnit, 1)}` : "Fuerza, volumen y peso corporal"}
+          icon="■"
+          href="#/progress"
+          testId="tile-progress"
+        />
+      </div>
+    </Screen>
+  );
+}
+
+const BACKUP_REMINDER_DAYS = 30;
+
+function needsBackupReminder(lastBackupAt: string | null, records: number): boolean {
+  if (records < 5) return false;
+  if (lastBackupAt === null) return true;
+  return Date.now() - new Date(lastBackupAt).getTime() > BACKUP_REMINDER_DAYS * 24 * 60 * 60 * 1000;
+}

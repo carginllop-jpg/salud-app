@@ -36,11 +36,15 @@ El `push` lanza la compilación automáticamente. Puedes seguirla con `gh run wa
 
 ## 2. Descargar la IPA al escritorio
 
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\descargar-ipa.ps1
-```
+Haz doble clic en **Actualizar app Salud**, el acceso directo del escritorio (ejecuta `scripts\actualizar-salud.ps1`):
 
-Deja `Escritorio\Salud-iPhone\Salud-N.ipa`. También puedes descargarla a mano: **Actions** → la última ejecución → *Artifacts* → `Salud-ipa` (llega en un zip; descomprímelo).
+1. Descarga la última versión en `Escritorio\Salud-iPhone\Salud-N.ipa`.
+2. Abre esa carpeta con el archivo seleccionado.
+3. Abre Sideloadly.
+
+También puedes descargarla a mano: **Actions** → la última ejecución → *Artifacts* → `Salud-ipa` (llega en un zip; descomprímelo).
+
+> El `.ipa` **no** se puede instalar enviándolo al iPhone (WhatsApp, AirDrop, Archivos): iOS solo ejecuta apps firmadas para tu dispositivo, y esa firma la pone Sideloadly al instalar por cable.
 
 ## 3. Instalar con Sideloadly
 
@@ -67,15 +71,9 @@ Si la app caduca (pasan los 7 días sin refrescar), deja de abrirse, pero **los 
 
 Para actualizar:
 
-```powershell
-git add .
-git commit -m "Describe el cambio"
-git push                                                        # compila la nueva versión
-gh run watch                                                    # espera a que termine
-powershell -ExecutionPolicy Bypass -File scripts\descargar-ipa.ps1
-```
-
-Después arrastra la nueva IPA a Sideloadly con el mismo Apple ID y el mismo Bundle ID, y pulsa **Start**.
+1. Sube el cambio con `git add .`, `git commit -m "Describe el cambio"` y `git push`. GitHub compila la nueva versión en unos minutos.
+2. Haz doble clic en **Actualizar app Salud** en el escritorio.
+3. Conecta el iPhone por cable, arrastra el `.ipa` a Sideloadly con el mismo Apple ID y pulsa **Start**.
 
 ### Reglas para quien modifique el código
 

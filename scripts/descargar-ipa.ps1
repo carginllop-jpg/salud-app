@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Descarga al escritorio la última IPA compilada por GitHub Actions.
 .DESCRIPTION
@@ -12,6 +12,9 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+
+# Recarga el PATH por si GitHub CLI se instaló después de abrir esta consola.
+$env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User")
 
 if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
     throw "Falta GitHub CLI. Instálalo con: winget install --id GitHub.cli"

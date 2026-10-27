@@ -1,0 +1,463 @@
+import { exerciseByKey, PROFILES, TRAINING } from "../domain/catalog";
+import { suggestedWorkoutKey } from "../domain/planning";
+import type { ProgressRecord } from "../domain/progress";
+import type {
+  BodyMetric,
+  ExerciseLog,
+  ProfileId,
+  Session,
+  SetEntry,
+  SetLog,
+  Settings,
+  WeightUnit,
+} from "../domain/types";
+import {
+  ValidationError,
+  validateBodyFat,
+  validateBodyWeight,
+  validateLiftedWeight,
+  validateReps,
+  validateRIR,
+  validateSealEquivalent,
+} from "../domain/validation";
+import { openDatabase, readAll, writeAll, type Write } from "./db";
+import { parseBackup, type BackupFile } from "./backup";
+
+export const DEFAULT_SEAL_EQUIVALENT_KG = 100;
+
+export function exerciseLogId(sessionId: string, exerciseKey: string): string {
+  return `${sessionId}|${exerciseKey}`;
+}
+
+export function setLogId(sessionId: string, exerciseKey: string, setNumber: number): string {
+  return `${sessionId}|${exerciseKey}|${setNumber}`;
+}
+
+export function metricId(profileId: ProfileId, day: string): string {
+  return `${profileId}|${day}`;
+}
+
+function byId<T extends { id: string }>(items: readonly T[]): Map<string, T> {
+  return new Map(items.map((item) => [item.id, item]));
+}
+
+function hasData(set: SetLog): boolean {
+  return set.weightKg !== null || set.reps !== null || set.rir !== null || set.completed;
+}
+
+export interface StoreOptions {
+  factory?: IDBFactory;
+  name?: string;
+  clock?: () => Date;
+}
+
+/**
+ * Estado de la app en memoria con escritura inmediata en IndexedDB.
+ * La interfaz lee de memoria (instantáneo) y cada cambio se persiste en una transacción.
+ */
+export class SaludStore {
+  private readonly listeners = new Set<() => void>();
+  private pending: Promise<void> = Promise.resolve();
+  saveError: string | null = null;
+
+  private constructor(
+    private readonly db: IDBDatabase,
+    private readonly sessions: Map<string, Session>,
+    private readonly exerciseLogs: Map<string, ExerciseLog>,
+    private readonly sets: Map<string, SetLog>,
+    private readonly metricsById: Map<string, BodyMetric>,
+    private settingsRecord: Settings,
+    private readonly clock: () => Date,
+  ) {}
+
+  static async open(options: StoreOptions = {}): Promise<SaludStore> {
+    const db = await openDatabase(options.factory ?? indexedDB, options.name);
+    const [sessions, logs, sets, metrics, settings] = await Promise.all([
+      readAll<Session>(db, "sessions"),
+      readAll<ExerciseLog>(db, "exerciseLogs"),
+      readAll<SetLog>(db, "sets"),
+      readAll<BodyMetric>(db, "metrics"),
+      readAll<Settings>(db, "settings"),
+    ]);
+    const clock = options.clock ?? (() => new Date());
+    const stored = settings.find((record) => record.id === "app");
+    const initialSettings: Settings = stored ?? {
+      id: "app",
+      selectedProfileId: null,
+      sealEquivalentKg: DEFAULT_SEAL_EQUIVALENT_KG,
+      weightUnit: "kg",
+      lastBackupAt: null,
+      updatedAt: clock().toISOString(),
+    };
+    return new SaludStore(db, byId(sessions), byId(logs), byId(sets), byId(metrics), initialSettings, clock);
+  }
+
+  // ---- Suscripción y persistencia ----
+
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  private notify(): void {
+    for (const listener of this.listeners) listener();
+  }
+
+  /** Las escrituras se encadenan para que lleguen a disco en el mismo orden en que se hicieron. */
+  private persist(writes: Write[]): Promise<void> {
+    this.notify();
+    this.pending = this.pending
+      .then(() => writeAll(this.db, writes))
+      .then(
+        () => {
+          if (this.saveError !== null) {
+            this.saveError = null;
+            this.notify();
+          }
+        },
+        () => {
+          this.saveError = "No se pudo guardar en el dispositivo. Libera espacio y vuelve a intentarlo.";
+          this.notify();
+        },
+      );
+    return this.pending;
+  }
+
+  flush(): Promise<void> {
+    return this.pending;
+  }
+
+  close(): void {
+    this.db.close();
+  }
+
+  private now(): string {
+    return this.clock().toISOString();
+  }
+
+  // ---- Ajustes ----
+
+  get settings(): Settings {
+    return this.settingsRecord;
+  }
+
+  private updateSettings(change: Partial<Omit<Settings, "id">>): Promise<void> {
+    this.settingsRecord = { ...this.settingsRecord, ...change, updatedAt: this.now() };
+    return this.persist([{ store: "settings", put: this.settingsRecord }]);
+  }
+
+  selectProfile(profileId: ProfileId | null): Promise<void> {
+    return this.updateSettings({ selectedProfileId: profileId });
+  }
+
+  updateSealEquivalent(kilograms: number): Promise<void> {
+    validateSealEquivalent(kilograms);
+    return this.updateSettings({ sealEquivalentKg: kilograms });
+  }
+
+  updateWeightUnit(unit: WeightUnit): Promise<void> {
+    return this.updateSettings({ weightUnit: unit });
+  }
+
+  // ---- Sesiones ----
+
+  session(id: string): Session | undefined {
+    return this.sessions.get(id);
+  }
+
+  completedSessions(profileId: ProfileId): Session[] {
+    return [...this.sessions.values()]
+      .filter((session) => session.profileId === profileId && session.status === "completed")
+      .sort((a, b) => (b.finishedAt ?? "").localeCompare(a.finishedAt ?? ""));
+  }
+
+  lastCompletedSession(profileId: ProfileId, workoutKey?: string): Session | undefined {
+    return this.completedSessions(profileId).find((session) => workoutKey === undefined || session.workoutKey === workoutKey);
+  }
+
+  draftSession(profileId: ProfileId, workoutKey: string): Session | undefined {
+    return [...this.sessions.values()]
+      .filter((s) => s.profileId === profileId && s.workoutKey === workoutKey && s.status === "inProgress")
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
+  }
+
+  suggestedWorkoutKey(profileId: ProfileId): string | null {
+    return suggestedWorkoutKey(TRAINING.workouts, this.lastCompletedSession(profileId)?.workoutKey ?? null);
+  }
+
+  /** Recupera el borrador de ese día o crea una sesión nueva. */
+  openSession(profileId: ProfileId, workoutKey: string): Session {
+    const now = this.now();
+    const draft = this.draftSession(profileId, workoutKey);
+    if (draft) {
+      if (!this.setsForSession(draft.id).some(hasData)) {
+        const refreshed: Session = { ...draft, date: now, startedAt: now, updatedAt: now };
+        this.sessions.set(refreshed.id, refreshed);
+        void this.persist([{ store: "sessions", put: refreshed }]);
+        return refreshed;
+      }
+      return draft;
+    }
+    const session: Session = {
+      id: crypto.randomUUID(),
+      profileId,
+      workoutKey,
+      date: now,
+      status: "inProgress",
+      startedAt: now,
+      finishedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.sessions.set(session.id, session);
+    void this.persist([{ store: "sessions", put: session }]);
+    return session;
+  }
+
+  setsForSession(sessionId: string): SetLog[] {
+    return [...this.sets.values()]
+      .filter((set) => set.sessionId === sessionId)
+      .sort((a, b) => a.setNumber - b.setNumber);
+  }
+
+  exerciseLog(sessionId: string, exerciseKey: string): ExerciseLog | undefined {
+    return this.exerciseLogs.get(exerciseLogId(sessionId, exerciseKey));
+  }
+
+  private ensureExerciseLog(session: Session, exerciseKey: string, writes: Write[]): ExerciseLog {
+    const id = exerciseLogId(session.id, exerciseKey);
+    const existing = this.exerciseLogs.get(id);
+    if (existing) return existing;
+    const log: ExerciseLog = {
+      id,
+      sessionId: session.id,
+      profileId: session.profileId,
+      exerciseKey,
+      usedAlternative: false,
+      updatedAt: this.now(),
+    };
+    this.exerciseLogs.set(id, log);
+    writes.push({ store: "exerciseLogs", put: log });
+    return log;
+  }
+
+  saveSet(sessionId: string, exerciseKey: string, setNumber: number, entry: SetEntry): Promise<void> {
+    validateLiftedWeight(entry.weightKg);
+    validateReps(entry.reps);
+    validateRIR(entry.rir);
+    const session = this.requireSession(sessionId);
+    const writes: Write[] = [];
+    this.ensureExerciseLog(session, exerciseKey, writes);
+    const id = setLogId(sessionId, exerciseKey, setNumber);
+    const set: SetLog = {
+      id,
+      sessionId,
+      profileId: session.profileId,
+      exerciseKey,
+      setNumber,
+      weightKg: entry.weightKg,
+      reps: entry.reps,
+      rir: entry.rir,
+      completed: entry.completed,
+      updatedAt: this.now(),
+    };
+    this.sets.set(id, set);
+    writes.push({ store: "sets", put: set });
+    return this.persist(writes);
+  }
+
+  setUsedAlternative(sessionId: string, exerciseKey: string, used: boolean): Promise<void> {
+    const session = this.requireSession(sessionId);
+    const writes: Write[] = [];
+    const log = this.ensureExerciseLog(session, exerciseKey, writes);
+    const updated: ExerciseLog = { ...log, usedAlternative: used, updatedAt: this.now() };
+    this.exerciseLogs.set(updated.id, updated);
+    writes.push({ store: "exerciseLogs", put: updated });
+    return this.persist(writes);
+  }
+
+  /** Series de la sesión completada más reciente del mismo perfil, ejercicio y variante. */
+  previousSets(profileId: ProfileId, exerciseKey: string, usedAlternative: boolean, excludingSessionId: string | null): SetLog[] {
+    for (const session of this.completedSessions(profileId)) {
+      if (session.id === excludingSessionId) continue;
+      const log = this.exerciseLog(session.id, exerciseKey);
+      if (!log || log.usedAlternative !== usedAlternative) continue;
+      const sets = this.setsForSession(session.id).filter(
+        (set) => set.exerciseKey === exerciseKey && (set.weightKg !== null || set.reps !== null),
+      );
+      if (sets.length > 0) return sets;
+    }
+    return [];
+  }
+
+  /** Exige al menos una serie completada y que todas las completadas tengan peso y repeticiones. */
+  finishSession(sessionId: string): Promise<void> {
+    const session = this.requireSession(sessionId);
+    const completed = this.setsForSession(sessionId).filter((set) => set.completed);
+    if (completed.length === 0) throw new ValidationError("Marca al menos una serie como completada.");
+    const incomplete = completed.find((set) => set.weightKg === null || set.reps === null);
+    if (incomplete) {
+      const name = exerciseByKey(incomplete.exerciseKey)?.name ?? incomplete.exerciseKey;
+      throw new ValidationError(`${name}: la serie ${incomplete.setNumber} está completada pero le falta peso o repeticiones.`);
+    }
+    const now = this.now();
+    const finished: Session = {
+      ...session,
+      status: "completed",
+      finishedAt: session.finishedAt ?? now,
+      updatedAt: now,
+    };
+    this.sessions.set(finished.id, finished);
+    return this.persist([{ store: "sessions", put: finished }]);
+  }
+
+  deleteSession(sessionId: string): Promise<void> {
+    const writes: Write[] = [];
+    for (const set of this.setsForSession(sessionId)) {
+      this.sets.delete(set.id);
+      writes.push({ store: "sets", delete: set.id });
+    }
+    for (const log of [...this.exerciseLogs.values()].filter((item) => item.sessionId === sessionId)) {
+      this.exerciseLogs.delete(log.id);
+      writes.push({ store: "exerciseLogs", delete: log.id });
+    }
+    this.sessions.delete(sessionId);
+    writes.push({ store: "sessions", delete: sessionId });
+    return this.persist(writes);
+  }
+
+  private requireSession(sessionId: string): Session {
+    const session = this.sessions.get(sessionId);
+    if (!session) throw new ValidationError("La sesión ya no existe.");
+    return session;
+  }
+
+  // ---- Métricas corporales ----
+
+  metrics(profileId: ProfileId): BodyMetric[] {
+    return [...this.metricsById.values()]
+      .filter((metric) => metric.profileId === profileId)
+      .sort((a, b) => a.day.localeCompare(b.day));
+  }
+
+  metric(profileId: ProfileId, day: string): BodyMetric | undefined {
+    return this.metricsById.get(metricId(profileId, day));
+  }
+
+  saveMetric(profileId: ProfileId, day: string, weightKg: number, bodyFatPercent: number | null): Promise<void> {
+    validateBodyWeight(weightKg);
+    validateBodyFat(bodyFatPercent);
+    const id = metricId(profileId, day);
+    const now = this.now();
+    const existing = this.metricsById.get(id);
+    const metric: BodyMetric = {
+      id,
+      profileId,
+      day,
+      weightKg,
+      bodyFatPercent,
+      measuredAt: existing?.measuredAt ?? now,
+      updatedAt: now,
+    };
+    this.metricsById.set(id, metric);
+    return this.persist([{ store: "metrics", put: metric }]);
+  }
+
+  deleteMetric(profileId: ProfileId, day: string): Promise<void> {
+    const id = metricId(profileId, day);
+    this.metricsById.delete(id);
+    return this.persist([{ store: "metrics", delete: id }]);
+  }
+
+  // ---- Progreso ----
+
+  progressRecords(profileId: ProfileId, since: Date | null): ProgressRecord[] {
+    const records: ProgressRecord[] = [];
+    for (const session of this.completedSessions(profileId)) {
+      const date = new Date(session.date);
+      if (since !== null && date < since) continue;
+      for (const set of this.setsForSession(session.id)) {
+        if (!set.completed || set.weightKg === null || set.reps === null) continue;
+        const exercise = exerciseByKey(set.exerciseKey);
+        if (!exercise) continue;
+        records.push({
+          sessionId: session.id,
+          sessionDate: date,
+          movementKey: exercise.movementKey,
+          exerciseName: exercise.name,
+          muscleGroup: exercise.muscleGroup,
+          weightKg: set.weightKg,
+          reps: set.reps,
+          isRestPause: exercise.targets[set.setNumber - 1]?.type === "restPause",
+          usedAlternative: this.exerciseLog(session.id, set.exerciseKey)?.usedAlternative ?? false,
+        });
+      }
+    }
+    return records;
+  }
+
+  // ---- Copias de seguridad ----
+
+  counts(): { sessions: number; sets: number; metrics: number } {
+    return { sessions: this.sessions.size, sets: this.sets.size, metrics: this.metricsById.size };
+  }
+
+  exportBackup(): BackupFile {
+    return {
+      format: "salud-backup",
+      version: 1,
+      exportedAt: this.now(),
+      sessions: [...this.sessions.values()],
+      exerciseLogs: [...this.exerciseLogs.values()],
+      sets: [...this.sets.values()],
+      metrics: [...this.metricsById.values()],
+      settings: this.settingsRecord,
+    };
+  }
+
+  markBackupDone(): Promise<void> {
+    return this.updateSettings({ lastBackupAt: this.now() });
+  }
+
+  /**
+   * Fusiona una copia con los datos actuales: por cada registro gana la versión con `updatedAt`
+   * más reciente. Nunca borra nada que no esté en la copia.
+   */
+  async importBackup(raw: unknown): Promise<{ sessions: number; sets: number; metrics: number }> {
+    const backup = parseBackup(raw);
+    const writes: Write[] = [];
+    const merge = <T extends { id: string; updatedAt: string }>(
+      incoming: readonly T[],
+      target: Map<string, T>,
+      store: Write["store"],
+    ): number => {
+      let changed = 0;
+      for (const item of incoming) {
+        const current = target.get(item.id);
+        if (current && current.updatedAt >= item.updatedAt) continue;
+        target.set(item.id, item);
+        writes.push({ store, put: item });
+        changed += 1;
+      }
+      return changed;
+    };
+    const sessions = merge(backup.sessions, this.sessions, "sessions");
+    merge(backup.exerciseLogs, this.exerciseLogs, "exerciseLogs");
+    const sets = merge(backup.sets, this.sets, "sets");
+    const metrics = merge(backup.metrics, this.metricsById, "metrics");
+    if (backup.settings.updatedAt > this.settingsRecord.updatedAt) {
+      this.settingsRecord = {
+        ...this.settingsRecord,
+        sealEquivalentKg: backup.settings.sealEquivalentKg,
+        weightUnit: backup.settings.weightUnit,
+      };
+      writes.push({ store: "settings", put: this.settingsRecord });
+    }
+    await this.persist(writes);
+    return { sessions, sets, metrics };
+  }
+}
+
+export function profileById(id: ProfileId) {
+  return PROFILES.find((profile) => profile.id === id);
+}

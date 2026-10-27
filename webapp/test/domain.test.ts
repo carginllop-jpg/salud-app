@@ -1,0 +1,153 @@
+import { describe, expect, it } from "vitest";
+import { DIET, TRAINING, workoutByKey } from "../src/domain/catalog";
+import { parseDecimal, parseInteger, toKilograms } from "../src/domain/numbers";
+import { dietAlternatives, householdApproximation, householdLabel, suggestedWorkoutKey, targetSummary } from "../src/domain/planning";
+import {
+  bestEstimatedOneRepMax,
+  bestWeightForMovement,
+  estimatedOneRepMax,
+  movements,
+  seals,
+  sessionVolumes,
+  strengthSeries,
+  volume,
+  weeklyVolume,
+  type ProgressRecord,
+} from "../src/domain/progress";
+import {
+  validateBodyFat,
+  validateBodyWeight,
+  validateLiftedWeight,
+  validateReps,
+  validateSealEquivalent,
+} from "../src/domain/validation";
+
+describe("entrada numérica y validación", () => {
+  it("acepta coma y punto con hasta dos decimales", () => {
+    expect(parseDecimal("82,5")).toBe(82.5);
+    expect(parseDecimal("82.25")).toBe(82.25);
+    expect(parseDecimal(" 100 ")).toBe(100);
+    expect(parseDecimal("82,")).toBe(82);
+  });
+
+  it("rechaza textos que no son números válidos", () => {
+    for (const text of ["", "abc", "1,2,3", "82,555", "-5", "12345"]) {
+      expect(parseDecimal(text)).toBeNull();
+    }
+    expect(parseInteger("12")).toBe(12);
+    expect(parseInteger("1,5")).toBeNull();
+  });
+
+  it("aplica los rangos del dominio", () => {
+    expect(() => validateLiftedWeight(0)).not.toThrow();
+    expect(() => validateLiftedWeight(1000)).not.toThrow();
+    expect(() => validateLiftedWeight(1000.01)).toThrow();
+    expect(() => validateReps(100)).not.toThrow();
+    expect(() => validateReps(101)).toThrow();
+    expect(() => validateBodyWeight(20)).not.toThrow();
+    expect(() => validateBodyWeight(19.9)).toThrow();
+    expect(() => validateBodyWeight(401)).toThrow();
+    expect(() => validateBodyFat(null)).not.toThrow();
+    expect(() => validateBodyFat(75.5)).toThrow();
+    expect(() => validateSealEquivalent(0)).toThrow();
+  });
+
+  it("convierte libras a kilogramos", () => {
+    expect(toKilograms(100, "lb")).toBe(45.359);
+    expect(toKilograms(80, "kg")).toBe(80);
+  });
+});
+
+describe("métricas de progreso", () => {
+  const sample = (weightKg: number, reps: number, isRestPause = false) => ({ weightKg, reps, isRestPause });
+
+  it("volumen = Σ peso × reps", () => {
+    expect(volume([sample(80, 10), sample(82.5, 8)])).toBe(1460);
+  });
+
+  it("e1RM de Epley como estimación", () => {
+    expect(estimatedOneRepMax(100, 10)).toBe(133.33);
+    expect(estimatedOneRepMax(100, 1)).toBe(103.33);
+    expect(estimatedOneRepMax(100, 0)).toBeNull();
+    expect(bestEstimatedOneRepMax([sample(60, 10), sample(60, 20, true)])).toBe(80);
+  });
+
+  it("focas con dos decimales y equivalencia configurable", () => {
+    expect(seals(82, 100)).toBe(0.82);
+    expect(seals(100, 300)).toBe(0.33);
+    expect(seals(80, 0)).toBeNull();
+  });
+
+  it("no mezcla movimientos ni la alternativa por dolor", () => {
+    const date = new Date(2026, 9, 27);
+    const base = { sessionId: "s1", sessionDate: date, isRestPause: false };
+    const records: ProgressRecord[] = [
+      { ...base, movementKey: "press", exerciseName: "Press", muscleGroup: "pecho", weightKg: 100, reps: 5, usedAlternative: false },
+      { ...base, movementKey: "curl", exerciseName: "Curl", muscleGroup: "biceps", weightKg: 30, reps: 12, usedAlternative: false },
+      { ...base, movementKey: "press", exerciseName: "Press", muscleGroup: "pecho", weightKg: 200, reps: 5, usedAlternative: true },
+    ];
+    expect(strengthSeries(records, "press")).toEqual([{ date, value: estimatedOneRepMax(100, 5) }]);
+    expect(bestWeightForMovement(records, "press")).toBe(100);
+    expect(sessionVolumes(records)[0]?.value).toBe(1860);
+    expect(weeklyVolume(records, "pecho").map((point) => point.value)).toEqual([1500]);
+    expect(movements(records).map((movement) => movement.key)).toEqual(["curl", "press"]);
+  });
+});
+
+describe("equivalencias domésticas", () => {
+  it("solo con conversión definida y siempre aproximadas", () => {
+    expect(householdApproximation(10, 13.5, 4.5)).toEqual({ amount: 2.2, unit: "teaspoon" });
+    expect(householdApproximation(20, 16, 5)).toEqual({ amount: 1.3, unit: "tablespoon" });
+    const salt = householdApproximation(3, undefined, 6);
+    expect(salt).toEqual({ amount: 0.5, unit: "teaspoon" });
+    expect(householdLabel(salt!)).toBe("≈ 0,5 cdta");
+    expect(householdApproximation(150, undefined, undefined)).toBeNull();
+  });
+});
+
+describe("recomendación circular", () => {
+  const days = [1, 2, 3, 4].map((dayIndex) => ({ key: `d${dayIndex}`, dayIndex }));
+
+  it("sin sesiones sugiere el día 1 y después sigue el ciclo 1→2→3→4→1", () => {
+    expect(suggestedWorkoutKey(days, null)).toBe("d1");
+    expect(suggestedWorkoutKey(days, "d1")).toBe("d2");
+    expect(suggestedWorkoutKey(days, "d3")).toBe("d4");
+    expect(suggestedWorkoutKey(days, "d4")).toBe("d1");
+    expect(suggestedWorkoutKey(days, "desconocido")).toBe("d1");
+  });
+});
+
+describe("planes transcritos", () => {
+  it("cuatro días con 8, 7, 8 y 8 ejercicios", () => {
+    expect(TRAINING.workouts.map((workout) => workout.name)).toEqual(["PUSH", "PULL", "LEG", "TORSO"]);
+    expect(TRAINING.workouts.map((workout) => workout.exercises.length)).toEqual([8, 7, 8, 8]);
+  });
+
+  it("series clave del PDF", () => {
+    const summary = (day: string, name: string) =>
+      targetSummary(workoutByKey(day)?.exercises.find((exercise) => exercise.name === name)?.targets ?? []);
+    expect(summary("d1", "Press inclinado MC")).toBe("1×7–9 · 2×10–12");
+    expect(summary("d1", "Contractora")).toBe("2×10–12 · 1 rest-pause");
+    expect(summary("d2", "Remo Gironda agarre ancho")).toBe("2×10–12 · 1×12–15");
+    expect(summary("d3", "Sentadilla búlgara")).toBe("1×7–9 · 2×9–12");
+    expect(summary("d4", "Cruces de polea sentado")).toBe("3×12–15");
+    const press = workoutByKey("d1")?.exercises.find((exercise) => exercise.name === "Press plano MP");
+    expect(press?.painAlternative).toBe("Press plano máquina");
+  });
+
+  it("cuatro comidas con las cantidades del PDF", () => {
+    expect(DIET.meals.map((meal) => meal.name)).toEqual(["DESAYUNO", "COMIDA", "MERIENDA", "CENA"]);
+    const texts = (mealIndex: number, kind: string) =>
+      dietAlternatives(DIET.meals[mealIndex]?.categories.find((category) => category.kind === kind)?.alternatives ?? []).map(
+        (alternative) => alternative.text,
+      );
+    expect(texts(0, "protein")).toEqual([
+      "2 huevos + Claras · 100 g",
+      "Vegan protein / whey protein · 25 g",
+      "Queso fresco batido 0 % / yogur griego light · 250 g",
+    ]);
+    expect(texts(1, "carbohydrate")).toEqual(["Patata o boniato · 300 g", "Arroz o pasta · 75 g", "Ñoquis · 150 g"]);
+    expect(texts(2, "protein").at(-1)).toBe("Pavo / jamón York · 90 g");
+    expect(texts(3, "fat")).toEqual(["AOVE · 10 g", "Aguacate · 70 g"]);
+  });
+});

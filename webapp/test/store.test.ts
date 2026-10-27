@@ -1,0 +1,210 @@
+import { IDBFactory } from "fake-indexeddb";
+import { describe, expect, it } from "vitest";
+import { workoutByKey } from "../src/domain/catalog";
+import type { ProfileId } from "../src/domain/types";
+import { BackupError } from "../src/data/backup";
+import { SaludStore } from "../src/data/store";
+
+class TestClock {
+  private time = new Date("2026-10-27T08:00:00Z").getTime();
+  now = () => new Date(this.time);
+  advance(minutes: number) {
+    this.time += minutes * 60_000;
+  }
+}
+
+async function openStore(factory = new IDBFactory(), clock = new TestClock()) {
+  const store = await SaludStore.open({ factory, name: "test", clock: clock.now });
+  return { store, factory, clock };
+}
+
+const firstExerciseKey = (day: string) => workoutByKey(day)!.exercises[0]!.key;
+
+/** Abre el día, registra series en el primer ejercicio y finaliza la sesión. */
+async function completeSession(
+  store: SaludStore,
+  clock: TestClock,
+  profileId: ProfileId,
+  day: string,
+  sets: [weight: number, reps: number][],
+) {
+  clock.advance(60);
+  const session = store.openSession(profileId, day);
+  for (const [index, [weightKg, reps]] of sets.entries()) {
+    await store.saveSet(session.id, firstExerciseKey(day), index + 1, { weightKg, reps, rir: null, completed: true });
+  }
+  await store.finishSession(session.id);
+  return session;
+}
+
+describe("persistencia", () => {
+  it("el perfil seleccionado y los datos sobreviven a cerrar y reabrir", async () => {
+    const { store, factory, clock } = await openStore();
+    await store.selectProfile("carlos");
+    const session = await completeSession(store, clock, "carlos", "d2", [[42.5, 13]]);
+    await store.saveMetric("carlos", "2026-10-27", 90.4, 17);
+    await store.flush();
+    store.close();
+
+    const { store: reopened } = await openStore(factory, clock);
+    expect(reopened.settings.selectedProfileId).toBe("carlos");
+    expect(reopened.completedSessions("carlos").map((item) => item.id)).toEqual([session.id]);
+    expect(reopened.setsForSession(session.id)[0]).toMatchObject({ weightKg: 42.5, reps: 13, completed: true });
+    expect(reopened.metric("carlos", "2026-10-27")).toMatchObject({ weightKg: 90.4, bodyFatPercent: 17 });
+  });
+});
+
+describe("perfiles", () => {
+  it("CRISTIAN y CARLOS no comparten historial", async () => {
+    const { store, clock } = await openStore();
+    await completeSession(store, clock, "cristian", "d1", [[100, 8]]);
+    await store.saveMetric("cristian", "2026-10-27", 82, null);
+
+    expect(store.completedSessions("carlos")).toEqual([]);
+    expect(store.metrics("carlos")).toEqual([]);
+    expect(store.progressRecords("carlos", null)).toEqual([]);
+    expect(store.previousSets("carlos", firstExerciseKey("d1"), false, null)).toEqual([]);
+    expect(store.suggestedWorkoutKey("carlos")).toBe("d1");
+    expect(store.suggestedWorkoutKey("cristian")).toBe("d2");
+  });
+});
+
+describe("entrenamientos", () => {
+  it("la sugerencia sigue a la última sesión completada", async () => {
+    const { store, clock } = await openStore();
+    for (const [done, next] of [["d1", "d2"], ["d2", "d3"], ["d3", "d4"], ["d4", "d1"], ["d3", "d4"]] as const) {
+      await completeSession(store, clock, "cristian", done, [[50, 10]]);
+      expect(store.suggestedWorkoutKey("cristian")).toBe(next);
+    }
+  });
+
+  it("los pesos anteriores son los de la sesión completada más reciente, por serie", async () => {
+    const { store, clock } = await openStore();
+    await completeSession(store, clock, "cristian", "d1", [[70, 9], [65, 12]]);
+    await completeSession(store, clock, "cristian", "d1", [[72.5, 8], [67, 10]]);
+    const next = store.openSession("cristian", "d1");
+    const previous = store.previousSets("cristian", firstExerciseKey("d1"), false, next.id);
+    expect(previous.map((set) => [set.setNumber, set.weightKg, set.reps])).toEqual([
+      [1, 72.5, 8],
+      [2, 67, 10],
+    ]);
+  });
+
+  it("reutiliza el borrador del día en lugar de crear otro", async () => {
+    const { store } = await openStore();
+    const draft = store.openSession("cristian", "d2");
+    await store.saveSet(draft.id, firstExerciseKey("d2"), 1, { weightKg: 40, reps: null, rir: null, completed: false });
+    expect(store.openSession("cristian", "d2").id).toBe(draft.id);
+  });
+
+  it("finalizar exige series completas", async () => {
+    const { store } = await openStore();
+    const session = store.openSession("cristian", "d1");
+    expect(() => store.finishSession(session.id)).toThrow("Marca al menos una serie");
+    await store.saveSet(session.id, firstExerciseKey("d1"), 1, { weightKg: null, reps: 10, rir: null, completed: true });
+    expect(() => store.finishSession(session.id)).toThrow("le falta peso o repeticiones");
+    await store.saveSet(session.id, firstExerciseKey("d1"), 1, { weightKg: 60, reps: 10, rir: 2, completed: true });
+    await store.finishSession(session.id);
+    expect(store.session(session.id)?.status).toBe("completed");
+  });
+
+  it("rechaza valores fuera de rango", async () => {
+    const { store } = await openStore();
+    const session = store.openSession("cristian", "d1");
+    const key = firstExerciseKey("d1");
+    expect(() => store.saveSet(session.id, key, 1, { weightKg: 1001, reps: 5, rir: null, completed: false })).toThrow();
+    expect(() => store.saveSet(session.id, key, 1, { weightKg: 50, reps: 101, rir: null, completed: false })).toThrow();
+  });
+
+  it("corregir una sesión histórica mantiene la fecha de fin y borrarla quita sus series", async () => {
+    const { store, clock } = await openStore();
+    const session = await completeSession(store, clock, "cristian", "d1", [[80, 9]]);
+    const finishedAt = store.session(session.id)?.finishedAt;
+    clock.advance(600);
+    await store.saveSet(session.id, firstExerciseKey("d1"), 1, { weightKg: 85, reps: 9, rir: null, completed: true });
+    await store.finishSession(session.id);
+    expect(store.session(session.id)?.finishedAt).toBe(finishedAt);
+    expect(store.setsForSession(session.id)[0]?.weightKg).toBe(85);
+
+    await store.deleteSession(session.id);
+    expect(store.completedSessions("cristian")).toEqual([]);
+    expect(store.counts().sets).toBe(0);
+    expect(store.suggestedWorkoutKey("cristian")).toBe("d1");
+  });
+
+  it("la alternativa por dolor no se mezcla con el ejercicio original", async () => {
+    const { store } = await openStore();
+    const press = workoutByKey("d1")!.exercises.find((exercise) => exercise.painAlternative)!;
+    const session = store.openSession("cristian", "d1");
+    await store.setUsedAlternative(session.id, press.key, true);
+    await store.saveSet(session.id, press.key, 1, { weightKg: 40, reps: 10, rir: null, completed: true });
+    await store.finishSession(session.id);
+    expect(store.previousSets("cristian", press.key, false, null)).toEqual([]);
+    expect(store.previousSets("cristian", press.key, true, null)).toHaveLength(1);
+    expect(store.progressRecords("cristian", null).every((record) => record.usedAlternative)).toBe(true);
+  });
+});
+
+describe("métricas corporales", () => {
+  it("una métrica por día, editable y borrable", async () => {
+    const { store } = await openStore();
+    await store.saveMetric("carlos", "2026-10-27", 90.4, null);
+    await store.saveMetric("carlos", "2026-10-27", 90, 18);
+    await store.saveMetric("carlos", "2026-10-28", 89.8, null);
+    expect(store.metrics("carlos").map((metric) => [metric.day, metric.weightKg, metric.bodyFatPercent])).toEqual([
+      ["2026-10-27", 90, 18],
+      ["2026-10-28", 89.8, null],
+    ]);
+    expect(() => store.saveMetric("carlos", "2026-10-29", 19, null)).toThrow();
+    expect(() => store.saveMetric("carlos", "2026-10-29", 80, 76)).toThrow();
+    await store.deleteMetric("carlos", "2026-10-27");
+    expect(store.metrics("carlos")).toHaveLength(1);
+  });
+
+  it("la equivalencia de foca es configurable y validada", async () => {
+    const { store } = await openStore();
+    expect(store.settings.sealEquivalentKg).toBe(100);
+    await store.updateSealEquivalent(250);
+    expect(store.settings.sealEquivalentKg).toBe(250);
+    expect(() => store.updateSealEquivalent(0)).toThrow();
+  });
+});
+
+describe("copias de seguridad", () => {
+  it("exportar e importar en un dispositivo vacío recupera todo", async () => {
+    const { store, clock } = await openStore();
+    await store.selectProfile("cristian");
+    await completeSession(store, clock, "cristian", "d1", [[80, 9], [75, 11]]);
+    await store.saveMetric("cristian", "2026-10-27", 82.4, 14.5);
+    await store.updateSealEquivalent(150);
+    const backup = JSON.parse(JSON.stringify(store.exportBackup())) as unknown;
+
+    const { store: restored } = await openStore();
+    const result = await restored.importBackup(backup);
+    expect(result).toEqual({ sessions: 1, sets: 2, metrics: 1 });
+    expect(restored.completedSessions("cristian")).toHaveLength(1);
+    expect(restored.metric("cristian", "2026-10-27")?.weightKg).toBe(82.4);
+    expect(restored.settings.sealEquivalentKg).toBe(150);
+    expect(restored.previousSets("cristian", firstExerciseKey("d1"), false, null).map((set) => set.weightKg)).toEqual([80, 75]);
+  });
+
+  it("importar no borra datos ni pisa versiones más recientes", async () => {
+    const { store, clock } = await openStore();
+    await store.saveMetric("carlos", "2026-10-27", 90, null);
+    const backup = JSON.parse(JSON.stringify(store.exportBackup())) as unknown;
+    clock.advance(10);
+    await store.saveMetric("carlos", "2026-10-27", 91, null);
+    await store.saveMetric("carlos", "2026-10-28", 92, null);
+    await store.importBackup(backup);
+    expect(store.metrics("carlos").map((metric) => metric.weightKg)).toEqual([91, 92]);
+  });
+
+  it("rechaza copias mal formadas sin tocar los datos", async () => {
+    const { store } = await openStore();
+    await store.saveMetric("carlos", "2026-10-27", 90, null);
+    await expect(store.importBackup({ format: "otra-cosa" })).rejects.toBeInstanceOf(BackupError);
+    const backup = store.exportBackup() as unknown as Record<string, unknown>;
+    await expect(store.importBackup({ ...backup, metrics: [{ id: "x", profileId: "intruso" }] })).rejects.toBeInstanceOf(BackupError);
+    expect(store.metrics("carlos")).toHaveLength(1);
+  });
+});

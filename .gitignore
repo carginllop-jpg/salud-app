@@ -8,6 +8,12 @@ build/
 *.dSYM.zip
 *.dSYM
 
+# App web
+webapp/node_modules/
+webapp/dist/
+webapp/test-results/
+webapp/playwright-report/
+
 # Backend
 backend/node_modules/
 backend/.wrangler/
