@@ -21,8 +21,8 @@ struct OutboxTests {
     @Test func payloadIncluyeNullsExplicitos() throws {
         let env = try TestEnvironment()
         try env.metrics.saveMetric(profileID: try env.carlos.id, day: "2026-10-27", weightKg: 90, bodyFatPercent: nil)
-        let data = try #require(env.outboxEntries().first).payload
-        let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let data = try #require(try env.outboxEntries().first).payload
+        let object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         #expect(object.keys.contains("bodyFatPercent"))
         #expect(object["bodyFatPercent"] is NSNull)
     }

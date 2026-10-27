@@ -90,7 +90,7 @@ struct TrainingRepositoryTests {
         let env = try TestEnvironment()
         let cristian = try env.cristian
         let templateID = try env.template(dayIndex: 2).id
-        let exercise = try #require(env.training.exercises(workoutTemplateID: templateID).first)
+        let exercise = try #require(try env.training.exercises(workoutTemplateID: templateID).first)
         let session = try env.training.openSession(profileID: cristian.id, workoutTemplateID: templateID)
         try env.training.saveSet(
             SetEntry(weightKg: Decimal(string: "42.5"), reps: 13, rir: 2, completed: false),
@@ -176,7 +176,7 @@ struct TrainingRepositoryTests {
         let env = try TestEnvironment()
         let cristian = try env.cristian
         let templateID = try env.template(dayIndex: 1).id
-        let press = try #require(env.training.exercises(workoutTemplateID: templateID).first { $0.painAlternative != nil })
+        let press = try #require(try env.training.exercises(workoutTemplateID: templateID).first { $0.painAlternative != nil })
         let session = try env.training.openSession(profileID: cristian.id, workoutTemplateID: templateID)
         try env.training.setUsedAlternative(true, exerciseTemplateID: press.id, in: session)
         try env.training.saveSet(SetEntry(weightKg: 40, reps: 10, rir: nil, completed: true), setNumber: 1, exerciseTemplateID: press.id, in: session)

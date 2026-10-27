@@ -51,11 +51,11 @@ final class TestEnvironment {
     }
 
     var cristian: UserProfile {
-        get throws { try #require(settings.profile(id: StableID.profile("cristian"))) }
+        get throws { try #require(try settings.profile(id: StableID.profile("cristian"))) }
     }
 
     var carlos: UserProfile {
-        get throws { try #require(settings.profile(id: StableID.profile("carlos"))) }
+        get throws { try #require(try settings.profile(id: StableID.profile("carlos"))) }
     }
 
     func template(dayIndex: Int) throws -> WorkoutTemplate {
@@ -64,7 +64,7 @@ final class TestEnvironment {
     }
 
     func firstExercise(dayIndex: Int) throws -> ExerciseTemplate {
-        try #require(training.exercises(workoutTemplateID: template(dayIndex: dayIndex).id).first)
+        try #require(try training.exercises(workoutTemplateID: template(dayIndex: dayIndex).id).first)
     }
 
     /// Abre una sesión, registra las series indicadas en el primer ejercicio y la finaliza.

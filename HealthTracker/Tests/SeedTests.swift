@@ -29,9 +29,9 @@ struct SeedTests {
         #expect(try summary(day: 3, name: "Sentadilla búlgara") == "1×7–9 · 2×9–12")
         #expect(try summary(day: 4, name: "Cruces de polea sentado") == "3×12–15")
 
-        let press = try #require(env.training.exercises(workoutTemplateID: env.template(dayIndex: 1).id).first { $0.name == "Press plano MP" })
+        let press = try #require(try env.training.exercises(workoutTemplateID: env.template(dayIndex: 1).id).first { $0.name == "Press plano MP" })
         #expect(press.painAlternative == "Press plano máquina")
-        let cruces = try #require(env.training.exercises(workoutTemplateID: env.template(dayIndex: 4).id).last)
+        let cruces = try #require(try env.training.exercises(workoutTemplateID: env.template(dayIndex: 4).id).last)
         #expect(cruces.intensityMethod == .failure)
         #expect(try env.training.setTargets(exerciseTemplateID: cruces.id).allSatisfy { $0.targetRIR == 0 })
     }
@@ -43,7 +43,7 @@ struct SeedTests {
         #expect(meals.map(\.sourceLabel) == ["Comida 1", "Comida 2", "Comida 3", "Comida 4"])
 
         func texts(_ meal: DietMealTemplate, _ kind: FoodCategoryKind) throws -> [String] {
-            let category = try #require(env.diet.categories(mealTemplateID: meal.id).first { $0.kind == kind })
+            let category = try #require(try env.diet.categories(mealTemplateID: meal.id).first { $0.kind == kind })
             return DietModel.alternatives(from: try env.diet.options(categoryID: category.id)).map(\.text)
         }
         #expect(try texts(meals[0], .protein) == [
@@ -91,9 +91,9 @@ struct SeedTests {
             .importIfNeeded()
         #expect(result.importedTrainingVersion == original.seedVersion + 1)
 
-        let renamed = try #require(env.training.exerciseTemplate(id: StableID.exerciseTemplate(renamedKey)))
+        let renamed = try #require(try env.training.exerciseTemplate(id: StableID.exerciseTemplate(renamedKey)))
         #expect(renamed.name == "Press inclinado mancuernas")
-        let removed = try #require(env.training.exerciseTemplate(id: StableID.exerciseTemplate(removedKey)))
+        let removed = try #require(try env.training.exerciseTemplate(id: StableID.exerciseTemplate(removedKey)))
         #expect(removed.isArchived)
         let previous = try env.training.previousSets(
             profileID: cristian.id,
@@ -107,7 +107,7 @@ struct SeedTests {
 
     private func modifiedTrainingSeed(from seed: TrainingSeed, edit: (inout [String: Any]) -> Void) throws -> TrainingSeed {
         let url = try #require(Bundle.main.url(forResource: "training", withExtension: "json"))
-        var json = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        var json = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         edit(&json)
         return try JSONDecoder().decode(TrainingSeed.self, from: JSONSerialization.data(withJSONObject: json))
     }
