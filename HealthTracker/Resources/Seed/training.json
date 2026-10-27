@@ -1,0 +1,404 @@
+{
+  "seedVersion": 1,
+  "planKey": "plan-cristian-hipertrofia",
+  "source": "ENTRENAMIENTO.pdf",
+  "planName": "Mesociclo de hipertrofia",
+  "trainingDaysPerWeek": 4,
+  "generalRules": [
+    { "key": "rule.rir-primera-semana", "title": "Primera semana", "body": "1ª semana a RIR 2." },
+    {
+      "key": "rule.subir-carga",
+      "title": "Subir carga",
+      "body": "No subir carga hasta completar todas las series con el número alto de repeticiones."
+    }
+  ],
+  "methods": [
+    {
+      "key": "method.doble-progresion",
+      "title": "Doble progresión",
+      "steps": [
+        "1ª semana RIR 2.",
+        "No subir carga hasta completar todas las series con el número alto de repeticiones."
+      ]
+    },
+    {
+      "key": "method.rest-pause",
+      "title": "Rest-pause",
+      "steps": [
+        "Realizamos el ejercicio con una carga que nos permita llegar a las 10–12 reps en un primer bloque.",
+        "Descansamos 15''.",
+        "Realizamos un 2º bloque de 3–5 reps.",
+        "Descansamos 15''.",
+        "Realizamos un 3º bloque de 3–5 reps."
+      ]
+    },
+    {
+      "key": "method.jumpset",
+      "title": "Jumpset (blanco)",
+      "steps": [
+        "Realizamos el primer ejercicio a las reps marcadas.",
+        "Descansamos 45''.",
+        "Realizamos el 2º ejercicio a reps marcadas (esto es una serie).",
+        "Descansamos 60''.",
+        "Realizamos el primer ejercicio a las reps marcadas.",
+        "Descansamos 45''.",
+        "Realizamos el 2º ejercicio a reps marcadas (esto es una serie).",
+        "Descansamos 60''… y así sucesivamente hasta completar las series."
+      ]
+    },
+    {
+      "key": "method.sst",
+      "title": "SST",
+      "steps": [
+        "Realizamos una serie a 8 reps con una carga que puedas hacer 10 reps.",
+        "Descanso 20''.",
+        "Realizamos 2 reps (sin bajar carga).",
+        "Descanso 20''.",
+        "Realizamos 2 reps (sin bajar carga).",
+        "Sin descanso, bajamos 10–15 % carga y realizamos 3 reps con 5'' de excéntrica.",
+        "Sin descanso realizamos 3 reps con 5'' de concéntrica.",
+        "Sin descanso, bajamos 10–15 % carga y realizamos 3 reps con 5'' de excéntrica.",
+        "Sin descanso realizamos 3 reps con 5'' de concéntrica.",
+        "Fin."
+      ]
+    }
+  ],
+  "activity": [
+    { "key": "activity.neat-entrenamiento", "title": "NEAT · día de entrenamiento", "value": "10.000 pasos" },
+    { "key": "activity.neat-descanso", "title": "NEAT · día de descanso", "value": "12.000 pasos" },
+    {
+      "key": "activity.cardio-liss",
+      "title": "Cardio LISS (100–120 ppm)",
+      "value": "15 min en día de entrenamiento",
+      "note": "Cardio LISS después de las comidas (dentro del NEAT)."
+    }
+  ],
+  "weeklySchedule": [
+    { "key": "schedule.lunes", "title": "Lunes", "value": "Día 1" },
+    { "key": "schedule.martes", "title": "Martes", "value": "Día 2" },
+    { "key": "schedule.miercoles", "title": "Miércoles", "value": "Descanso" },
+    { "key": "schedule.jueves", "title": "Jueves", "value": "Día 3" },
+    { "key": "schedule.viernes", "title": "Viernes", "value": "Día 4" },
+    { "key": "schedule.sabado", "title": "Sábado", "value": "Descanso" },
+    { "key": "schedule.domingo", "title": "Domingo", "value": "Descanso" }
+  ],
+  "workouts": [
+    {
+      "key": "d1",
+      "dayIndex": 1,
+      "name": "PUSH",
+      "exercises": [
+        {
+          "key": "d1.press-inclinado-mc",
+          "movementKey": "press-inclinado-mc",
+          "name": "Press inclinado MC",
+          "muscleGroup": "pecho",
+          "sets": [
+            { "count": 1, "repsMin": 7, "repsMax": 9 },
+            { "count": 2, "repsMin": 10, "repsMax": 12 }
+          ]
+        },
+        {
+          "key": "d1.press-plano-mp",
+          "movementKey": "press-plano-mp",
+          "name": "Press plano MP",
+          "muscleGroup": "pecho",
+          "notes": "En caso de dolor en la muñeca, press plano máquina.",
+          "painAlternative": "Press plano máquina",
+          "sets": [
+            { "count": 1, "repsMin": 7, "repsMax": 9 },
+            { "count": 2, "repsMin": 10, "repsMax": 12 }
+          ]
+        },
+        {
+          "key": "d1.elevaciones-laterales-mc",
+          "movementKey": "elevaciones-laterales-mc",
+          "name": "Elevaciones laterales MC",
+          "muscleGroup": "hombro",
+          "sets": [
+            { "count": 1, "repsMin": 10, "repsMax": 12 },
+            { "count": 2, "repsMin": 12, "repsMax": 15 }
+          ]
+        },
+        {
+          "key": "d1.contractora",
+          "movementKey": "contractora",
+          "name": "Contractora",
+          "muscleGroup": "pecho",
+          "intensityMethod": "restPause",
+          "sets": [
+            { "count": 2, "repsMin": 10, "repsMax": 12 },
+            { "count": 1, "type": "restPause" }
+          ]
+        },
+        {
+          "key": "d1.elevaciones-unilaterales-polea",
+          "movementKey": "elevaciones-unilaterales-polea",
+          "name": "Elevaciones unilaterales polea",
+          "muscleGroup": "hombro",
+          "sets": [{ "count": 3, "repsMin": 12, "repsMax": 15 }]
+        },
+        {
+          "key": "d1.press-militar-maquina",
+          "movementKey": "press-militar-maquina",
+          "name": "Press militar máquina",
+          "muscleGroup": "hombro",
+          "sets": [{ "count": 3, "repsMin": 12, "repsMax": 15 }]
+        },
+        {
+          "key": "d1.press-frances-mc",
+          "movementKey": "press-frances-mc",
+          "name": "Press francés MC",
+          "muscleGroup": "triceps",
+          "sets": [
+            { "count": 1, "repsMin": 8, "repsMax": 10 },
+            { "count": 2, "repsMin": 10, "repsMax": 12 }
+          ]
+        },
+        {
+          "key": "d1.extension-unilateral-polea",
+          "movementKey": "extension-unilateral-polea",
+          "name": "Extensión unilateral polea",
+          "muscleGroup": "triceps",
+          "sets": [{ "count": 3, "repsMin": 10, "repsMax": 12 }]
+        }
+      ]
+    },
+    {
+      "key": "d2",
+      "dayIndex": 2,
+      "name": "PULL",
+      "exercises": [
+        {
+          "key": "d2.pull-over-cuerda",
+          "movementKey": "pull-over-cuerda",
+          "name": "Pull over cuerda",
+          "muscleGroup": "espalda",
+          "sets": [{ "count": 3, "repsMin": 12, "repsMax": 15 }]
+        },
+        {
+          "key": "d2.remo-en-t",
+          "movementKey": "remo-en-t",
+          "name": "Remo en T",
+          "muscleGroup": "espalda",
+          "sets": [
+            { "count": 1, "repsMin": 10, "repsMax": 12 },
+            { "count": 2, "repsMin": 12, "repsMax": 15 }
+          ]
+        },
+        {
+          "key": "d2.jalon-bilateral-maquina",
+          "movementKey": "jalon-bilateral-maquina",
+          "name": "Jalón bilateral máquina",
+          "muscleGroup": "espalda",
+          "sets": [
+            { "count": 1, "repsMin": 10, "repsMax": 12 },
+            { "count": 2, "repsMin": 12, "repsMax": 15 }
+          ]
+        },
+        {
+          "key": "d2.remo-dorian-maquina-discos",
+          "movementKey": "remo-dorian-maquina-discos",
+          "name": "Remo Dorian máquina discos",
+          "muscleGroup": "espalda",
+          "intensityMethod": "restPause",
+          "sets": [
+            { "count": 2, "repsMin": 10, "repsMax": 12 },
+            { "count": 1, "type": "restPause" }
+          ]
+        },
+        {
+          "key": "d2.remo-gironda-agarre-ancho",
+          "movementKey": "remo-gironda-agarre-ancho",
+          "name": "Remo Gironda agarre ancho",
+          "muscleGroup": "espalda",
+          "sets": [
+            { "count": 2, "repsMin": 10, "repsMax": 12 },
+            { "count": 1, "repsMin": 12, "repsMax": 15 }
+          ]
+        },
+        {
+          "key": "d2.curl-bayesian",
+          "movementKey": "curl-bayesian",
+          "name": "Curl Bayesian",
+          "muscleGroup": "biceps",
+          "sets": [
+            { "count": 1, "repsMin": 8, "repsMax": 10 },
+            { "count": 2, "repsMin": 10, "repsMax": 12 }
+          ]
+        },
+        {
+          "key": "d2.curl-biceps-barra",
+          "movementKey": "curl-biceps-barra",
+          "name": "Curl de bíceps barra",
+          "muscleGroup": "biceps",
+          "sets": [{ "count": 3, "repsMin": 12, "repsMax": 15 }]
+        }
+      ]
+    },
+    {
+      "key": "d3",
+      "dayIndex": 3,
+      "name": "LEG",
+      "exercises": [
+        {
+          "key": "d3.adductor-maquina",
+          "movementKey": "adductor-maquina",
+          "name": "Adductor en máquina",
+          "muscleGroup": "aductores",
+          "notes": "Trabajo pesado y analítico.",
+          "sets": [
+            { "count": 1, "repsMin": 8, "repsMax": 10 },
+            { "count": 2, "repsMin": 12, "repsMax": 15 }
+          ]
+        },
+        {
+          "key": "d3.femoral-sentado",
+          "movementKey": "femoral-sentado",
+          "name": "Femoral sentado",
+          "muscleGroup": "femoral",
+          "sets": [
+            { "count": 1, "repsMin": 10, "repsMax": 12 },
+            { "count": 2, "repsMin": 12, "repsMax": 15 }
+          ]
+        },
+        {
+          "key": "d3.extension-cuadriceps",
+          "movementKey": "extension-cuadriceps",
+          "name": "Extensión de cuádriceps",
+          "muscleGroup": "cuadriceps",
+          "sets": [
+            { "count": 1, "repsMin": 6, "repsMax": 8 },
+            { "count": 2, "repsMin": 10, "repsMax": 12 }
+          ]
+        },
+        {
+          "key": "d3.sentadilla-bulgara",
+          "movementKey": "sentadilla-bulgara",
+          "name": "Sentadilla búlgara",
+          "muscleGroup": "cuadriceps",
+          "sets": [
+            { "count": 1, "repsMin": 7, "repsMax": 9 },
+            { "count": 2, "repsMin": 9, "repsMax": 12 }
+          ]
+        },
+        {
+          "key": "d3.prensa-vertical",
+          "movementKey": "prensa-vertical",
+          "name": "Prensa vertical",
+          "muscleGroup": "cuadriceps",
+          "sets": [
+            { "count": 1, "repsMin": 10, "repsMax": 12 },
+            { "count": 2, "repsMin": 12, "repsMax": 15 }
+          ]
+        },
+        {
+          "key": "d3.femoral-tumbado",
+          "movementKey": "femoral-tumbado",
+          "name": "Femoral tumbado",
+          "muscleGroup": "femoral",
+          "intensityMethod": "partialsAtFailure",
+          "notes": "Realizamos parciales cuando lleguemos al fallo, máxima intensidad.",
+          "sets": [{ "count": 3, "repsMin": 10, "repsMax": 12 }]
+        },
+        {
+          "key": "d3.gemelo-sentado",
+          "movementKey": "gemelo-sentado",
+          "name": "Gemelo sentado",
+          "muscleGroup": "gemelos",
+          "sets": [
+            { "count": 1, "repsMin": 12, "repsMax": 15 },
+            { "count": 1, "repsMin": 15, "repsMax": 20 }
+          ]
+        },
+        {
+          "key": "d3.gemelo-de-pie",
+          "movementKey": "gemelo-de-pie",
+          "name": "Gemelo de pie",
+          "muscleGroup": "gemelos",
+          "intensityMethod": "stretchPartialsAtFailure",
+          "notes": "Realizamos parciales en estiramiento cuando lleguemos al fallo, máxima intensidad.",
+          "sets": [
+            { "count": 1, "repsMin": 12, "repsMax": 15 },
+            { "count": 1, "repsMin": 15, "repsMax": 20 }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "d4",
+      "dayIndex": 4,
+      "name": "TORSO",
+      "exercises": [
+        {
+          "key": "d4.jalon-inclinado-espalda-alta",
+          "movementKey": "jalon-inclinado-espalda-alta",
+          "name": "Jalón inclinado espalda alta",
+          "muscleGroup": "espalda",
+          "sets": [{ "count": 3, "repsMin": 10, "repsMax": 12 }]
+        },
+        {
+          "key": "d4.press-inclinado-multipower",
+          "movementKey": "press-inclinado-multipower",
+          "name": "Press inclinado multipower",
+          "muscleGroup": "pecho",
+          "sets": [{ "count": 3, "repsMin": 10, "repsMax": 12 }]
+        },
+        {
+          "key": "d4.elevaciones-laterales-mc",
+          "movementKey": "elevaciones-laterales-mc",
+          "name": "Elevaciones laterales MC",
+          "muscleGroup": "hombro",
+          "sets": [
+            { "count": 1, "repsMin": 6, "repsMax": 8 },
+            { "count": 2, "repsMin": 10, "repsMax": 12 }
+          ]
+        },
+        {
+          "key": "d4.remo-unilateral-maquina-neutro",
+          "movementKey": "remo-unilateral-maquina-neutro",
+          "name": "Remo unilateral máquina (agarre neutro)",
+          "muscleGroup": "espalda",
+          "intensityMethod": "restPause",
+          "sets": [
+            { "count": 2, "repsMin": 10, "repsMax": 12 },
+            { "count": 1, "type": "restPause" }
+          ]
+        },
+        {
+          "key": "d4.press-plano-mc",
+          "movementKey": "press-plano-mc",
+          "name": "Press plano MC",
+          "muscleGroup": "pecho",
+          "sets": [
+            { "count": 1, "repsMin": 10, "repsMax": 12 },
+            { "count": 2, "repsMin": 12, "repsMax": 15 }
+          ]
+        },
+        {
+          "key": "d4.elevaciones-cruzifix",
+          "movementKey": "elevaciones-cruzifix",
+          "name": "Elevaciones cruzifix",
+          "muscleGroup": "hombro",
+          "sets": [{ "count": 2, "repsMin": 12, "repsMax": 15 }]
+        },
+        {
+          "key": "d4.face-pull",
+          "movementKey": "face-pull",
+          "name": "Face pull",
+          "muscleGroup": "hombro",
+          "sets": [{ "count": 3, "repsMin": 12, "repsMax": 15 }]
+        },
+        {
+          "key": "d4.cruces-polea-sentado",
+          "movementKey": "cruces-polea-sentado",
+          "name": "Cruces de polea sentado",
+          "muscleGroup": "pecho",
+          "intensityMethod": "failure",
+          "notes": "RIR 0 (fallo).",
+          "sets": [{ "count": 3, "repsMin": 12, "repsMax": 15, "targetRIR": 0 }]
+        }
+      ]
+    }
+  ]
+}

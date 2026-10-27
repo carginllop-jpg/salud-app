@@ -1,0 +1,40 @@
+# Copia este archivo a wrangler.toml y sustituye los database_id por los que devuelve
+#   npx wrangler d1 create health_tracker
+#   npx wrangler d1 create health_tracker_dev
+# wrangler.toml está en .gitignore porque contiene identificadores de tu cuenta.
+
+name = "health-tracker-sync"
+main = "src/index.ts"
+compatibility_date = "2026-10-01"
+workers_dev = true
+
+[vars]
+APP_VERSION = "1.0.0"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "health_tracker"
+database_id = "ID_DE_health_tracker"
+migrations_dir = "migrations"
+
+[triggers]
+crons = ["17 3 * * *"]
+
+[observability]
+enabled = true
+
+[env.dev]
+name = "health-tracker-sync-dev"
+workers_dev = true
+
+[env.dev.vars]
+APP_VERSION = "1.0.0-dev"
+
+[[env.dev.d1_databases]]
+binding = "DB"
+database_name = "health_tracker_dev"
+database_id = "ID_DE_health_tracker_dev"
+migrations_dir = "migrations"
+
+[env.dev.triggers]
+crons = ["17 3 * * *"]

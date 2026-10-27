@@ -1,0 +1,243 @@
+{
+  "seedVersion": 1,
+  "planKey": "plan-cristian-dieta",
+  "source": "DIETA.pdf",
+  "disclaimer": "Plan original del documento DIETA.pdf. La app solo lo muestra: no diagnostica, no modifica la suplementación y no hace recomendaciones médicas.",
+  "meals": [
+    {
+      "key": "desayuno",
+      "mealType": "desayuno",
+      "name": "DESAYUNO",
+      "sourceLabel": "Comida 1",
+      "categories": [
+        {
+          "key": "desayuno.fruta-verdura",
+          "kind": "fruitVegetable",
+          "alternatives": [
+            [{ "food": "Frutos rojos", "grams": 80 }],
+            [{ "food": "Manzana o pera", "quantityText": "Media manzana o pera" }]
+          ]
+        },
+        {
+          "key": "desayuno.proteina",
+          "kind": "protein",
+          "alternatives": [
+            [
+              { "food": "Huevos", "quantityText": "2 huevos" },
+              { "food": "Claras", "grams": 100 }
+            ],
+            [{ "food": "Vegan protein / whey protein", "grams": 25 }],
+            [{ "food": "Queso fresco batido 0 % / yogur griego light", "grams": 250 }]
+          ]
+        },
+        {
+          "key": "desayuno.hidratos",
+          "kind": "carbohydrate",
+          "alternatives": [
+            [{ "food": "Avena", "grams": 60 }],
+            [{ "food": "Cereales", "grams": 60 }],
+            [{ "food": "Pan", "grams": 80, "note": "A poder, integral." }]
+          ]
+        },
+        {
+          "key": "desayuno.grasa",
+          "kind": "fat",
+          "alternatives": [
+            [
+              {
+                "food": "AOVE",
+                "grams": 10,
+                "condition": "Si no comemos huevos",
+                "gramsPerTablespoon": 13.5,
+                "gramsPerTeaspoon": 4.5
+              }
+            ],
+            [{ "food": "Aguacate", "grams": 70 }],
+            [
+              {
+                "food": "Crema de frutos secos",
+                "grams": 20,
+                "condition": "Si no comemos huevos",
+                "gramsPerTablespoon": 16,
+                "gramsPerTeaspoon": 5
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "comida",
+      "mealType": "comida",
+      "name": "COMIDA",
+      "sourceLabel": "Comida 2",
+      "categories": [
+        {
+          "key": "comida.fruta-verdura",
+          "kind": "fruitVegetable",
+          "alternatives": [[{ "food": "Verdura de hoja verde", "grams": 150 }]]
+        },
+        {
+          "key": "comida.proteina",
+          "kind": "protein",
+          "alternatives": [
+            [{ "food": "Carne blanca / pescado blanco", "grams": 150 }],
+            [{ "food": "Carne roja / pescado azul", "grams": 120 }],
+            [{ "food": "Legumbres", "grams": 150 }]
+          ]
+        },
+        {
+          "key": "comida.hidratos",
+          "kind": "carbohydrate",
+          "alternatives": [
+            [{ "food": "Patata o boniato", "grams": 300 }],
+            [{ "food": "Arroz o pasta", "grams": 75, "note": "Peso en crudo." }],
+            [{ "food": "Ñoquis", "grams": 150 }]
+          ]
+        },
+        {
+          "key": "comida.grasa",
+          "kind": "fat",
+          "alternatives": [
+            [{ "food": "AOVE", "grams": 10, "gramsPerTablespoon": 13.5, "gramsPerTeaspoon": 4.5 }],
+            [{ "food": "Aguacate", "grams": 70 }]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "merienda",
+      "mealType": "merienda",
+      "name": "MERIENDA",
+      "sourceLabel": "Comida 3",
+      "categories": [
+        {
+          "key": "merienda.fruta-verdura",
+          "kind": "fruitVegetable",
+          "alternatives": [
+            [{ "food": "Frutos rojos", "grams": 80 }],
+            [{ "food": "Manzana o pera", "quantityText": "Media manzana o pera" }]
+          ]
+        },
+        {
+          "key": "merienda.proteina",
+          "kind": "protein",
+          "alternatives": [
+            [{ "food": "Vegan protein / whey protein", "grams": 25 }],
+            [{ "food": "Queso fresco batido 0 % / yogur griego light", "grams": 250 }],
+            [{ "food": "Pavo / jamón York", "grams": 90 }]
+          ]
+        },
+        {
+          "key": "merienda.hidratos",
+          "kind": "carbohydrate",
+          "alternatives": [
+            [{ "food": "Avena", "grams": 60 }],
+            [{ "food": "Cereales", "grams": 60 }],
+            [{ "food": "Pan", "grams": 80 }]
+          ]
+        },
+        {
+          "key": "merienda.grasa",
+          "kind": "fat",
+          "alternatives": [
+            [{ "food": "AOVE", "grams": 10, "gramsPerTablespoon": 13.5, "gramsPerTeaspoon": 4.5 }],
+            [{ "food": "Crema de frutos secos", "grams": 20, "gramsPerTablespoon": 16, "gramsPerTeaspoon": 5 }]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cena",
+      "mealType": "cena",
+      "name": "CENA",
+      "sourceLabel": "Comida 4",
+      "categories": [
+        {
+          "key": "cena.fruta-verdura",
+          "kind": "fruitVegetable",
+          "alternatives": [[{ "food": "Verdura de hoja verde", "grams": 150, "note": "Brócoli, judías…" }]]
+        },
+        {
+          "key": "cena.proteina",
+          "kind": "protein",
+          "alternatives": [
+            [{ "food": "Carne blanca / pescado blanco", "grams": 150 }],
+            [{ "food": "Carne roja / pescado azul", "grams": 120 }],
+            [{ "food": "Legumbres", "grams": 150 }]
+          ]
+        },
+        {
+          "key": "cena.hidratos",
+          "kind": "carbohydrate",
+          "alternatives": [
+            [{ "food": "Patata o boniato", "grams": 300 }],
+            [{ "food": "Arroz o pasta", "grams": 75, "note": "Peso en crudo." }]
+          ]
+        },
+        {
+          "key": "cena.grasa",
+          "kind": "fat",
+          "alternatives": [
+            [{ "food": "AOVE", "grams": 10, "gramsPerTablespoon": 13.5, "gramsPerTeaspoon": 4.5 }],
+            [{ "food": "Aguacate", "grams": 70 }]
+          ]
+        }
+      ]
+    }
+  ],
+  "notes": [
+    { "key": "hydration.agua", "section": "hydration", "title": "Agua diaria", "value": "3 L" },
+    {
+      "key": "hydration.sal",
+      "section": "hydration",
+      "title": "Sal diaria",
+      "value": "3 g",
+      "grams": 3,
+      "gramsPerTeaspoon": 6,
+      "body": "Equivalencia doméstica calculada para sal fina de mesa."
+    },
+    { "key": "hydration.intraentreno", "section": "hydration", "title": "Intraentreno", "value": "1,5 L de agua" },
+    {
+      "key": "dessert.postre",
+      "section": "dessert",
+      "title": "Postre",
+      "value": "150 g kéfir + 70 g frutos rojos + 10 g frutos secos"
+    },
+    {
+      "key": "supplement.intro",
+      "section": "supplementInfo",
+      "title": "Suplementación",
+      "body": "Todo lo aquí expuesto está con una razón lógica detrás (explicado previamente vía whatsapp/vídeo). Los suplementos que considere opcionales, es decir, si la persona quiere incluirlos estarán marcados con un (*) mientras que el resto (principalmente los de salud) estarán de forma 'obligatoria' para mejorar esos marcadores si así se considera."
+    },
+    { "key": "supplement.ayunas", "section": "supplement", "title": "Ayunas (20–30' antes)", "value": "" },
+    { "key": "supplement.comida-1", "section": "supplement", "title": "Comida 1 · desayuno", "value": "1 g omega 3 + 4000 UI vit D" },
+    { "key": "supplement.comida-2", "section": "supplement", "title": "Comida 2 · comida", "value": "1 g omega 3" },
+    { "key": "supplement.comida-3", "section": "supplement", "title": "Comida 3 · merienda", "value": "" },
+    { "key": "supplement.comida-4", "section": "supplement", "title": "Comida 4 · cena", "value": "1 g omega 3" },
+    {
+      "key": "supplement.pre-entreno",
+      "section": "supplement",
+      "title": "Pre entreno o pre cardio (45–60' antes)",
+      "value": ""
+    },
+    { "key": "supplement.intra-entreno", "section": "supplement", "title": "Intra entreno", "value": "Agua" },
+    { "key": "supplement.post-entreno", "section": "supplement", "title": "Post entreno", "value": "5 g creatina" },
+    { "key": "supplement.antes-dormir", "section": "supplement", "title": "Antes de dormir (30–40' antes)", "value": "" },
+    { "key": "guideline.salsas", "section": "guideline", "title": "Puedes usar salsas sin kcal (con moderación)." },
+    { "key": "guideline.carne-roja", "section": "guideline", "title": "Consumir al menos 3 veces a la semana carne roja." },
+    { "key": "guideline.huevo", "section": "guideline", "title": "Consumir al menos 1 huevo entero al día." },
+    {
+      "key": "guideline.cafe-te",
+      "section": "guideline",
+      "title": "Puedes tomar café y té cuando quieras (sin azúcar ni leche)."
+    },
+    { "key": "guideline.sal", "section": "guideline", "title": "Echamos sal a TODAS las comidas." },
+    {
+      "key": "guideline.mantequilla-frutos-secos",
+      "section": "guideline",
+      "title": "Puedes usar mantequilla de frutos secos si prefieres en vez del fruto seco entero. Que no disponga de azúcar/aceite en sus ingredientes."
+    },
+    { "key": "note.crudo", "section": "note", "title": "El peso del arroz y la pasta es en crudo." }
+  ]
+}

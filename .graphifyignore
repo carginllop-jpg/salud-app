@@ -1,0 +1,5 @@
+backend/node_modules/
+backend/.wrangler/
+graphify-out/
+*.xcodeproj/
+HealthTracker/Resources/Assets.xcassets/

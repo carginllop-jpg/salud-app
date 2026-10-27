@@ -1,0 +1,157 @@
+# Compila la app en un Mac de GitHub (no hace falta Mac propio) y publica una IPA sin firmar.
+# La IPA se firma e instala desde Windows con Sideloadly (ver docs/INSTALAR_EN_IPHONE.md).
+name: Compilar app iOS
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "backend/**"
+      - "docs/**"
+      - "**.md"
+  workflow_dispatch:
+    inputs:
+      ui_tests:
+        description: "Ejecutar también las pruebas de interfaz (más lentas)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ipa:
+    name: IPA sin firmar
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Versión de Xcode
+        run: xcodebuild -version
+
+      - name: Compilar (Release, sin firma)
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -project HealthTracker.xcodeproj \
+            -scheme HealthTracker \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/HealthTracker.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            2>&1 | tee "$RUNNER_TEMP/build.log"
+
+      - name: Empaquetar IPA
+        run: |
+          set -euo pipefail
+          APP="$RUNNER_TEMP/HealthTracker.xcarchive/Products/Applications/HealthTracker.app"
+          test -d "$APP"
+          STAGE="$RUNNER_TEMP/ipa"
+          mkdir -p "$STAGE/Payload"
+          cp -R "$APP" "$STAGE/Payload/"
+          cd "$STAGE"
+          zip -qry "Salud-${{ github.run_number }}.ipa" Payload
+          ls -lh "$STAGE"/*.ipa
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" -c "Print :CFBundleVersion" "$APP/Info.plist"
+
+      - name: Subir IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Salud-ipa
+          path: ${{ runner.temp }}/ipa/*.ipa
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Subir log si falla
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: ${{ runner.temp }}/build.log
+          retention-days: 7
+
+  unit-tests:
+    name: Pruebas unitarias
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Elegir simulador de iPhone
+        id: simulator
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          candidates = sorted(
+              (runtime, device["udid"])
+              for runtime, items in devices.items() if "iOS" in runtime
+              for device in items if device["name"].startswith("iPhone")
+          )
+          print(candidates[-1][1])
+          ')
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+
+      - name: Ejecutar pruebas unitarias
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project HealthTracker.xcodeproj \
+            -scheme HealthTracker \
+            -destination "id=${{ steps.simulator.outputs.udid }}" \
+            -only-testing:HealthTrackerTests \
+            2>&1 | tee "$RUNNER_TEMP/test.log"
+
+      - name: Subir log si falla
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-log
+          path: ${{ runner.temp }}/test.log
+          retention-days: 7
+
+  ui-tests:
+    name: Pruebas de interfaz
+    if: github.event_name == 'workflow_dispatch' && inputs.ui_tests
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Elegir simulador de iPhone
+        id: simulator
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          candidates = sorted(
+              (runtime, device["udid"])
+              for runtime, items in devices.items() if "iOS" in runtime
+              for device in items if device["name"].startswith("iPhone")
+          )
+          print(candidates[-1][1])
+          ')
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+
+      - name: Ejecutar pruebas de interfaz
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project HealthTracker.xcodeproj \
+            -scheme HealthTracker \
+            -destination "id=${{ steps.simulator.outputs.udid }}" \
+            -only-testing:HealthTrackerUITests \
+            2>&1 | tee "$RUNNER_TEMP/ui-test.log"
+
+      - name: Subir log si falla
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-test-log
+          path: ${{ runner.temp }}/ui-test.log
+          retention-days: 7

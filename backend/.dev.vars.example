@@ -1,0 +1,4 @@
+# Variables locales para `wrangler dev`. Copia a .dev.vars si quieres sobrescribirlas.
+# El servicio no necesita secretos: los tokens de dispositivo se generan en tiempo de ejecución
+# y solo se guarda su hash SHA-256 en D1.
+APP_VERSION=1.0.0-local

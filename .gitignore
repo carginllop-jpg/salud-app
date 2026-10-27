@@ -1,0 +1,23 @@
+# macOS / Xcode
+.DS_Store
+xcuserdata/
+*.xcuserstate
+DerivedData/
+build/
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# Backend
+backend/node_modules/
+backend/.wrangler/
+backend/wrangler.toml
+backend/.dev.vars
+backend/coverage/
+
+# Material fuente y grafo local: contienen datos personales y no hacen falta para compilar.
+*.pdf
+graphify-out/
+
+# IPA descargadas
+*.ipa

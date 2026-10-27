@@ -1,0 +1,85 @@
+# Decisiones
+
+Registro de decisiones tomadas sin consulta y de ambigüedades de las fuentes. Cada entrada indica qué se decidió y por qué.
+
+## Entorno y verificación
+
+1. **Desarrollo desde Windows.** El código iOS (Swift 6, SwiftUI, SwiftData) y sus pruebas están escritos, pero **no se han compilado ni ejecutado**: `xcodebuild`, el simulador y la firma requieren macOS con Xcode. El backend sí se ha probado en Windows (Vitest + Miniflare con D1 real).
+2. **Proyecto Xcode escrito a mano.** `HealthTracker.xcodeproj` usa carpetas sincronizadas (`PBXFileSystemSynchronizedRootGroup`, `objectVersion = 77`) y requiere **Xcode 16 o posterior**. Cualquier archivo que se añada a las carpetas entra en el target sin tocar el proyecto. Se validó su estructura y sus referencias con un parser propio, pero no se ha abierto en Xcode. `project.yml` permite regenerarlo con XcodeGen si fuera necesario.
+3. **Sin dependencias externas en iOS.** Todo usa frameworks del sistema: SwiftUI, SwiftData, Swift Charts, Network, BackgroundTasks, Security y CryptoKit.
+4. **Docker no incluido.** Wrangler/Miniflare ya ofrecen D1 local para desarrollo y pruebas, así que Docker no cubriría nada adicional.
+5. **El paquete de pruebas de Cloudflare cambió de nombre.** `@cloudflare/vitest-pool-workers` está deprecado y se usa su sucesor, `@cloudflare/vitest-plugin`.
+6. **Sin despliegue.** `wrangler whoami` indicó que no hay sesión de Cloudflare, así que no se ha desplegado nada. Los comandos exactos están en el README.
+
+## Perfiles y planes
+
+7. **CARLOS usa el plan de CRISTIAN.** Los PDF solo contienen un plan, identificado como de Cristian. No se inventa otro: ambos perfiles apuntan a las mismas plantillas mediante `UserProfile.trainingPlanKey` y `dietPlanKey`. Para asignar planes distintos en el futuro basta con añadir otra semilla con otra `planKey` y cambiar la clave del perfil.
+8. **La selección de perfil es del dispositivo.** `AppSettings.selectedProfileID` no se sincroniza: dos teléfonos pueden tener abiertos perfiles distintos. Pulsar "Perfiles" (volver al selector) limpia la selección persistida, de modo que la siguiente apertura muestra el selector.
+9. **Datos personales omitidos.** De `DIETA.pdf` no se transcribe el nombre del autor del plan, ni el logotipo del equipo de `ENTRENAMIENTO.pdf`. No son necesarios y son datos de terceros o de marca.
+
+## Transcripción del entrenamiento (ambigüedades)
+
+10. **La doble progresión es una regla general.** Aparece igual en las cuatro páginas ("1ª semana RIR 2" y "no subir carga hasta completar todas las series con el número alto de reps") y se modela como nota del plan, no como método de cada ejercicio.
+11. **Rest-pause.** Solo se marca en ejercicios con una serie "1 REST PAUSE" explícita: Contractora, Remo Dorian máquina discos y Remo unilateral máquina (agarre neutro). Esa serie no tiene rango de repeticiones propio. Los bloques (10–12 + 3–5 + 3–5, con 15'' de descanso) se muestran en la explicación del método.
+12. **Sentadilla búlgara.** Su fila tiene el color beige del rest-pause, pero sus series son `1×7–9, 2×9–12`, sin serie rest-pause. Como el PDF no lo deja claro, **no se le asigna método**.
+13. **Jumpset (blanco) y SST.** Ambos métodos están explicados en el PDF. Ninguna fila es claramente blanca (Elevaciones unilaterales polea y Remo en T usan un azul más claro) y ninguna es roja, así que **no se asignan a ningún ejercicio**. La app lo indica en la pantalla Métodos.
+14. **Parciales y RIR 0.** Femoral tumbado ("parciales al fallo") y Gemelo de pie ("parciales en estiramiento al fallo") guardan la nota literal y un método derivado de ese texto. En Cruces de polea sentado, "RIR 0 (fallo)" se guarda como RIR objetivo 0 en sus tres series.
+15. **Cardio LISS.** "15 MIN" aparece en la fila de entrenamiento de las páginas 1 y 3, y está vacío en las páginas 2 y 4. Se interpreta como 15 min en días de entrenamiento, con la nota "después de las comidas (dentro del NEAT)".
+16. **Grafías del PDF.** Se conservan "Elevaciones cruzifix", "Adductor en máquina" y "Curl Bayesian". "PRESSPLANO MC" se interpreta como "Press plano MC" (separación perdida en el OCR). MC = mancuernas y MP = multipower, según el contexto del documento.
+17. **Grupos musculares (decisión de la app, no del PDF).** Son necesarios para MEJORA. Se asigna un grupo principal por ejercicio: pecho (presses, contractora, cruces), hombro (elevaciones, press militar, face pull y "cruzifix", que se interpreta como deltoide posterior), espalda (remos, jalones, pull over), bíceps, tríceps, cuádriceps (extensión, búlgara, prensa), femoral, aductores y gemelos.
+18. **Mismo movimiento en varios días.** "Elevaciones laterales MC" aparece en los días 1 y 4 con rangos distintos. Cada aparición es una plantilla propia (los "últimos pesos" se calculan por plantilla, porque la progresión depende del rango), pero ambas comparten `movementKey`, de modo que la gráfica de fuerza las combina.
+
+## Transcripción de la dieta (ambigüedades)
+
+19. **"(si no comemos huevos)" en la grasa del desayuno.** El PDF pone la condición detrás de "10G AOVE" y detrás de "20G CREMA DE FRUTOS SECOS"; el aguacate (70 g) no la lleva. Se conserva así, por opción. El resumen del encargo solo la atribuía a la crema; manda el PDF.
+20. **Alternativas compuestas.** "2 huevos + 100 g claras" es una única opción con dos componentes (`FoodOption.alternativeIndex` + `componentIndex`). "Media manzana o pera" no tiene gramos en el PDF y no se inventan: se muestra como cantidad doméstica.
+21. **Arroz y pasta en crudo.** La nota general del PDF se muestra en las pautas y además junto a cada opción de arroz o pasta.
+22. **Suplementación literal.** Se listan todos los momentos de la tabla, también los vacíos (con "—"), junto con el texto introductorio original. Ningún suplemento lleva "(*)", así que no se marca ninguno como opcional. La app no modifica ni recomienda nada.
+
+## Equivalencias domésticas
+
+23. Solo se definen donde la conversión es razonable y conocida; siempre se muestran con "≈" y junto a los gramos:
+    - **AOVE:** 13,5 g por cucharada y 4,5 g por cucharadita (densidad ≈ 0,91 g/ml, con cucharada de 15 ml y cucharadita de 5 ml).
+    - **Crema de frutos secos:** 16 g por cucharada y 5 g por cucharadita (referencia USDA para mantequilla de cacahuete: 32 g por 2 cucharadas).
+    - **Sal fina:** 6 g por cucharadita (referencia USDA para sal de mesa).
+    Carne, fruta, pan, cereales, arroz, pasta, avena y proteína en polvo **no** tienen conversión.
+
+## Datos y persistencia
+
+24. **Decimal en el almacenamiento.** Pesos, porcentajes y la equivalencia de foca se guardan como `Decimal`; en la red viajan como cadenas con punto decimal ("82.5"). En la interfaz se aceptan coma y punto, con un máximo de 2 decimales.
+25. **Referencias por UUID en lugar de `@Relationship`.** Los registros guardan los UUID de sus padres (`profileID`, `sessionID`...). Así se simplifican los predicados, la sincronización (registros planos) y el borrado lógico, y se evitan problemas conocidos de las relaciones de SwiftData en iOS 17. Como contrapartida, el borrado en cascada es explícito (`deleteSession`).
+26. **UUID deterministas (v5).** Se aplican a semillas, perfiles, `ExerciseLog` (sesión + ejercicio), `SetLog` (registro + número de serie) y `BodyMetric` (perfil + día). Dos dispositivos que crean el mismo registro lógico producen el mismo UUID: el servidor lo trata como un conflicto y gana su versión, en vez de duplicarlo.
+27. **Esquema versionado.** Los modelos están anidados en `SchemaV1` y `HealthTrackerMigrationPlan` está listo para recibir más etapas. Una semilla nueva actualiza por clave y archiva lo que desaparece: nunca borra plantillas, para no romper el histórico.
+28. **Recarga de semillas solo en DEBUG.** En Ajustes → Desarrollo. Llama al importador forzado, que no toca registros de usuario.
+29. **La sincronización escribe en el contexto principal.** La red y la coordinación viven en la actor `SyncEngine`, fuera del hilo principal, pero `SyncStore` escribe en el contexto principal (`@MainActor`). En iOS 17, los cambios guardados desde un `@ModelActor` no siempre se reflejan en objetos ya cargados del contexto principal. Con este volumen de datos (cientos de registros), aplicar en el principal no afecta a la fluidez y evita estados obsoletos en pantalla.
+30. **El borrador se reutiliza.** Abrir un día recupera la sesión en curso de ese perfil y día. Si aún no tiene datos, se actualiza su fecha de inicio.
+31. **Finalizar exige al menos una serie completada, y toda serie completada necesita peso y repeticiones.** El peso 0 es válido (peso corporal). Una sesión completada se puede corregir desde el historial y mantiene su `finishedAt` original, así que la recomendación no cambia.
+32. **Alternativa por dolor.** Usar la alternativa (p. ej., press plano máquina) se marca por sesión y ejercicio. Los "últimos pesos" y la gráfica de fuerza no mezclan la alternativa con el ejercicio original.
+
+## MEJORA
+
+33. **e1RM.** Se usa Epley, `peso × (1 + reps/30)`, mostrado siempre como estimación. Se excluyen las series rest-pause (sus repeticiones suman varios bloques) y las de alternativa por dolor. El volumen, en cambio, incluye todas las series completadas.
+34. **Grupos musculares.** Solo se compara volumen semanal; nunca se suman pesos de ejercicios distintos como si fueran fuerza.
+35. **Focas.** `sealEquivalentKg` vale 100 kg por defecto ("equivalencia recreativa"), admite de 1 a 5000 kg y se sincroniza entre dispositivos vinculados.
+36. **Unidades.** Hay preferencia kg/lb por dispositivo; todo se almacena en kg.
+
+## Backend
+
+37. **Transacciones D1.** D1 no admite transacciones interactivas. Cada mutación se aplica con un `batch` atómico (incremento de cursor + escritura condicionada por revisión + resultado de idempotencia) y se reintenta si otra petición gana la carrera.
+38. **Cursor por grupo.** Es monotónico y lo asigna el servidor. Puede tener huecos (una escritura que pierde la carrera consume un valor), lo que es inocuo.
+39. **Rate limiting en D1** (ventana fija), con la IP hasheada y nunca en claro. Es suficiente para un grupo privado de dos personas, y es determinista y testeable.
+40. **Códigos de vinculación.** Son 8 símbolos Crockford base32 (40 bits), de un solo uso y válidos 10 minutos, y se guardan hasheados. El canje está limitado a 10 intentos cada 15 minutos por cliente. Usado, caducado e incorrecto devuelven el mismo error, para no dar pistas.
+41. **Retención.** Los resultados de idempotencia se guardan 30 días (cron diario). Los tombstones se conservan siempre para no romper cursores antiguos.
+42. **Sin secretos de servidor.** Los tokens se generan en tiempo de ejecución y solo se guarda su SHA-256. `.dev.vars.example` solo contiene la versión.
+
+## Interfaz y pruebas
+
+43. **Catálogo de cadenas.** `Localizable.xcstrings` (idioma base: español) incluye los literales sin interpolación. Xcode añade las cadenas interpoladas al compilar (`SWIFT_EMIT_LOC_STRINGS`); mientras tanto, la clave ya es el texto en español.
+44. **"Modo avión" en pruebas de UI.** XCUITest no puede activar el modo avión. Con `-ui-testing`, la app usa un almacén aislado, credenciales en memoria y sincronización de red desactivada, lo que ejercita el mismo camino sin conexión.
+45. **Identificador de bundle.** `dev.healthtracker.app` es estable. Si Apple no lo acepta para tu Apple ID, Sideloadly permite fijar otro, que debe repetirse en cada instalación (ver [INSTALAR_EN_IPHONE.md](INSTALAR_EN_IPHONE.md)).
+46. **Fallo al abrir el almacén.** Si SwiftData no puede abrir la base local, la app arranca con un almacén temporal en memoria y muestra un aviso, sin borrar nada. Solo si ni siquiera puede crear ese almacén en memoria se detiene con `preconditionFailure`, porque no hay forma razonable de continuar. Es el único punto de parada intencionado.
+
+## Distribución
+
+47. **Distribución sin Mac.** No hay Mac disponible, así que la app se compila en GitHub Actions (`macos-26`) como IPA sin firmar y se firma e instala desde Windows con Sideloadly. El número de build (`CURRENT_PROJECT_VERSION`) es el número de ejecución del flujo, de modo que cada IPA es identificable. TestFlight requeriría la cuenta de pago de Apple Developer y claves de App Store Connect, así que queda como alternativa futura.
+48. **Conservación de datos entre versiones.** iOS mantiene el contenedor de datos al instalar encima mientras el Bundle ID y el equipo de firma (el Apple ID usado en Sideloadly) no cambien. Por eso el Bundle ID es estable, el almacén SwiftData usa la ubicación por defecto (`default.store` en Application Support) y las semillas nunca borran registros. Los PDF y `graphify-out/` se excluyen del repositorio porque contienen datos personales y no se necesitan para compilar.
