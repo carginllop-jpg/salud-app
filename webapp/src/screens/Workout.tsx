@@ -18,7 +18,7 @@ interface RowText {
 
 const EMPTY_ROW: RowText = { weight: "", reps: "" };
 
-/** Notas del plan que no se muestran: no aportan o repiten el método de intensidad. */
+/** Notas del plan que no se muestran como consejo: no aportan o repiten el método de intensidad. */
 const HIDDEN_NOTES = new Set(["Trabajo pesado y analítico.", "RIR 0 (fallo)."]);
 
 const rowKey = (exerciseKey: string, setNumber: number) => `${exerciseKey}|${setNumber}`;
@@ -216,12 +216,7 @@ function ExerciseCard(props: {
         </button>
       </div>
       {showInfo ? (
-        <ExerciseInfo
-          exercise={exercise}
-          usedAlternative={usedAlternative}
-          onAlternative={(used) => void store.setUsedAlternative(session.id, exercise.key, used)}
-          onClose={() => setShowInfo(false)}
-        />
+        <ExerciseInfo exercise={exercise} onClose={() => setShowInfo(false)} />
       ) : null}
 
       <div class="set-row set-head mono" aria-hidden="true">
@@ -314,17 +309,19 @@ function sessionPercent(exercises: readonly ExerciseTemplate[], setsByKey: Map<s
   return Math.round((done / targets.length) * 100);
 }
 
-/** Hoja de «i»: foto de cómo se hace, claves de técnica, método de intensidad, nota del plan y alternativa si duele. */
-function ExerciseInfo(props: {
-  exercise: ExerciseTemplate;
-  usedAlternative: boolean;
-  onAlternative: (used: boolean) => void;
-  onClose: () => void;
-}) {
+/**
+ * Hoja de «i»: el GIF de cómo se hace y solo consejos. El método de intensidad y las notas de técnica del plan
+ * se suman a las claves de técnica; las notas que mandan a otra máquina (alternativa si duele) no se muestran.
+ */
+function ExerciseInfo(props: { exercise: ExerciseTemplate; onClose: () => void }) {
   const { exercise } = props;
   const photo = exercisePhoto(exercise.key);
-  const note = exercise.notes && !HIDDEN_NOTES.has(exercise.notes) ? exercise.notes : null;
-  const tips = exerciseTips(exercise.key);
+  const note = exercise.notes && !HIDDEN_NOTES.has(exercise.notes) && !exercise.painAlternative ? exercise.notes : null;
+  const tips = [
+    ...(exercise.intensityMethod ? [`Método: ${INTENSITY_LABELS[exercise.intensityMethod]}.`] : []),
+    ...(note ? [note] : []),
+    ...exerciseTips(exercise.key),
+  ];
   const [photoLoaded, setPhotoLoaded] = useState(false);
   return (
     <div class="sheet-backdrop" role="dialog" aria-modal="true" aria-label={exercise.name} onClick={props.onClose} data-testid="exercise-info">
@@ -360,14 +357,6 @@ function ExerciseInfo(props: {
               <li key={tip}>{tip}</li>
             ))}
           </ul>
-        ) : null}
-        {exercise.intensityMethod ? <p class="strong">{INTENSITY_LABELS[exercise.intensityMethod]}</p> : null}
-        {note ? <p>{note}</p> : null}
-        {exercise.painAlternative ? (
-          <label class="switch-row">
-            <input type="checkbox" checked={props.usedAlternative} onChange={(event) => props.onAlternative(event.currentTarget.checked)} />
-            <span>Si duele: {exercise.painAlternative}</span>
-          </label>
         ) : null}
         <button class="secondary-button" onClick={props.onClose}>
           Cerrar

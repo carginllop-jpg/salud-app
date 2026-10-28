@@ -1,4 +1,5 @@
 import { LIMITS } from "../domain/validation";
+import { isAccentColor } from "../theme";
 import type { BodyMetric, ExerciseLog, ProfileId, Session, SetLog, Settings } from "../domain/types";
 
 export interface BackupFile {
@@ -159,6 +160,8 @@ export function parseBackup(raw: unknown): BackupFile {
     weightUnit: unit,
     // Las copias anteriores al selector de tema no lo incluyen.
     theme: settingsValue.theme === "light" || settingsValue.theme === "dark" ? settingsValue.theme : "system",
+    // Las copias anteriores al selector de color no lo incluyen.
+    accent: isAccentColor(settingsValue.accent) ? settingsValue.accent : "rojo",
     lastBackupAt: nullableIso(settingsValue.lastBackupAt ?? null, "última copia"),
     updatedAt: iso(settingsValue.updatedAt, "actualización de ajustes"),
   };

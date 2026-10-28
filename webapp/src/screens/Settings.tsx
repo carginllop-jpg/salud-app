@@ -1,6 +1,7 @@
 import { useState } from "preact/hooks";
 import { editableNumber, parseDecimal } from "../domain/numbers";
-import type { Theme, WeightUnit } from "../domain/types";
+import type { AccentColor, Theme, WeightUnit } from "../domain/types";
+import { ACCENT_COLORS } from "../theme";
 import { useStore } from "../ui/context";
 import { Card, ChipPicker, SectionLabel, Screen } from "../ui/components";
 import { CloudSection } from "./CloudSection";
@@ -39,6 +40,23 @@ export function Settings() {
         testId="theme"
       />
       <p class="footnote">AUTO sigue el modo claro u oscuro del iPhone.</p>
+
+      <SectionLabel text="Color" />
+      <div class="accent-picker" role="radiogroup" aria-label="Color de la app">
+        {(Object.keys(ACCENT_COLORS) as AccentColor[]).map((accent) => (
+          <button
+            key={accent}
+            class="accent-swatch"
+            role="radio"
+            aria-checked={store.settings.accent === accent}
+            aria-label={ACCENT_COLORS[accent].label}
+            title={ACCENT_COLORS[accent].label}
+            style={{ background: ACCENT_COLORS[accent].light }}
+            onClick={() => void store.updateAccent(accent)}
+            data-testid={`accent-${accent}`}
+          />
+        ))}
+      </div>
 
       <SectionLabel text="Unidades" />
       <ChipPicker<WeightUnit>

@@ -17,6 +17,8 @@ const MONDAY = new Date(2026, 9, 26, 10);
 
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(MONDAY);
+  // La copia en la nube se activa sola al abrir: en las pruebas, el servicio real queda bloqueado.
+  await page.route("https://health-tracker-sync.health-tracker-sync.workers.dev/**", (route) => route.abort());
 });
 
 /** El centro del elemento queda cerca del centro de la pantalla. */
@@ -313,7 +315,7 @@ test.describe("nube", () => {
   // Con service worker activo, las rutas simuladas de Playwright no ven las peticiones.
   test.use({ serviceWorkers: "block" });
 
-  test("Ajustes → Nube: activar sube los datos y solo muestra el estado", async ({ page }) => {
+  test("Ajustes → Nube: se activa sola al abrir, sube los datos y solo muestra el estado", async ({ page }) => {
     // Servicio simulado: no se toca la nube real en las pruebas.
     const pushed: unknown[] = [];
     await page.route("https://health-tracker-sync.health-tracker-sync.workers.dev/**", async (route) => {
@@ -333,11 +335,23 @@ test.describe("nube", () => {
     await page.getByTestId("today-weight").fill("85");
     await page.getByTestId("save-today").click();
     await page.goto("./#/settings");
-    await page.getByTestId("cloud-activate").click();
-    await expect(page.getByTestId("cloud-status")).toContainText("Al día");
+    await expect(page.getByTestId("cloud-status")).toHaveText("✓ Al día · copia en la nube activada");
+    await expect(page.getByTestId("cloud-last-sync")).toContainText("Última sincronización");
     await expect(page.getByTestId("cloud-sync")).toHaveCount(0);
-    expect(pushed.length).toBeGreaterThan(0);
+    await expect.poll(() => pushed.length).toBeGreaterThan(0);
   });
+});
+
+test("Ajustes: el color elegido se aplica a los detalles y se recuerda", async ({ page }) => {
+  await page.goto("./");
+  await chooseProfile(page, "carlos");
+  await page.goto("./#/settings");
+  await page.getByTestId("accent-azul").click();
+  await expect(page.getByTestId("accent-azul")).toHaveAttribute("aria-checked", "true");
+  const accent = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent-light").trim());
+  await expect.poll(accent).toBe("#1c64f2");
+  await page.reload();
+  await expect.poll(accent).toBe("#1c64f2");
 });
 
 test("frutas: sandía y melón solo en verano, postre en una columna", async ({ page }) => {

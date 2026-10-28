@@ -1,6 +1,6 @@
 import { useEffect } from "preact/hooks";
 import { PROFILES } from "./domain/catalog";
-import { applyTheme } from "./theme";
+import { applyAccent, applyTheme } from "./theme";
 import type { SaludStore } from "./data/store";
 import type { CloudSync } from "./data/sync";
 import { Diet } from "./screens/Diet";
@@ -41,8 +41,9 @@ function Routes() {
 }
 
 function ThemeSync() {
-  const theme = useStore().settings.theme;
+  const { theme, accent } = useStore().settings;
   useEffect(() => applyTheme(theme), [theme]);
+  useEffect(() => applyAccent(accent), [accent]);
   return null;
 }
 

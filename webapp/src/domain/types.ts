@@ -2,6 +2,9 @@ export type ProfileId = "cristian" | "carlos";
 export type WeightUnit = "kg" | "lb";
 /** "system" sigue el modo claro/oscuro del iPhone. */
 export type Theme = "system" | "light" | "dark";
+
+/** Color de los detalles de la app (botones, etiquetas, porcentajes…), elegido en Ajustes. */
+export type AccentColor = "rojo" | "naranja" | "amarillo" | "lima" | "verde" | "turquesa" | "azul" | "morado" | "rosa";
 export type SessionStatus = "inProgress" | "completed";
 export type MuscleGroup =
   | "pecho"
@@ -75,6 +78,7 @@ export interface Settings {
   sealEquivalentKg: number;
   weightUnit: WeightUnit;
   theme: Theme;
+  accent: AccentColor;
   lastBackupAt: string | null;
   updatedAt: string;
 }

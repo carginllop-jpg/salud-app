@@ -4,7 +4,7 @@ import { SYNC_API_URL } from "./config";
 import { SaludStore } from "./data/store";
 import { CloudSync } from "./data/sync";
 import { requestPersistentStorage } from "./platform";
-import { applyTheme } from "./theme";
+import { applyAccent, applyTheme } from "./theme";
 import { registerServiceWorker } from "./updates";
 import "./styles.css";
 
@@ -14,14 +14,15 @@ async function start(): Promise<void> {
   try {
     const store = await SaludStore.open();
     applyTheme(store.settings.theme);
+    applyAccent(store.settings.accent);
     const cloud = SYNC_API_URL ? await CloudSync.open(store, { api: SYNC_API_URL }).catch(() => null) : null;
     render(<App store={store} cloud={cloud} />, root);
     if (cloud) {
-      // Sincroniza al abrir, al recuperar la conexión y al volver a la app.
-      void cloud.sync();
-      window.addEventListener("online", () => void cloud.sync());
+      // La copia en la nube se activa sola y sincroniza al abrir, al recuperar la conexión y al volver a la app.
+      void cloud.connect();
+      window.addEventListener("online", () => void cloud.connect());
       document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState === "visible") void cloud.sync();
+        if (document.visibilityState === "visible") void cloud.connect();
         // Al salir de la app se guarda al momento lo pendiente de subir.
         else void cloud.saveNow();
       });

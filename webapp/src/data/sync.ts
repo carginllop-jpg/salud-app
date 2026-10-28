@@ -158,6 +158,22 @@ export class CloudSync {
     for (const listener of this.listeners) listener();
   }
 
+  private activating: Promise<void> | null = null;
+
+  /**
+   * La copia en la nube se activa sola: si este dispositivo aún no la tiene, la crea (una sola vez aunque se
+   * llame varias veces seguidas); si ya la tiene, sincroniza. Sin conexión no falla: se reintenta al volver.
+   */
+  connect(): Promise<void> {
+    if (this.enabled) return this.sync();
+    this.activating ??= this.activate()
+      .catch(() => undefined)
+      .finally(() => {
+        this.activating = null;
+      });
+    return this.activating;
+  }
+
   /** Crea la copia en la nube con todo lo que hay en este dispositivo. */
   async activate(): Promise<void> {
     const body = await this.request<{ token: string }>("POST", "/v1/groups", { deviceName: "Salud web" });

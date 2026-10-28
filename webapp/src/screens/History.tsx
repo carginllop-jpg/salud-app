@@ -6,16 +6,11 @@ import type { Profile } from "../domain/types";
 import { useStore } from "../ui/context";
 import { Empty, Screen } from "../ui/components";
 
+/** Sesiones terminadas: se abren para corregirlas, pero no se pueden borrar. */
 export function History(props: { profile: Profile }) {
   const store = useStore();
   const sessions = store.completedSessions(props.profile.id);
   const unit = store.settings.weightUnit;
-
-  const remove = (sessionId: string, title: string) => {
-    if (window.confirm(`¿Borrar la sesión «${title}»? No se puede deshacer.`)) {
-      void store.deleteSession(sessionId);
-    }
-  };
 
   return (
     <Screen title="Historial" route={{ name: "history" }}>
@@ -38,9 +33,6 @@ export function History(props: { profile: Profile }) {
                   {sets.length} series · volumen {formatWeight(volume(samples), unit, 0)}
                 </span>
               </a>
-              <button class="danger-link" onClick={() => remove(session.id, title)} aria-label={`Borrar ${title}`}>
-                Borrar
-              </button>
             </li>
           );
         })}

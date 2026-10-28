@@ -11,7 +11,7 @@ import type {
   SetEntry,
   SetLog,
   Settings,
-  Theme,
+  AccentColor, Theme,
   WeightUnit,
 } from "../domain/types";
 import {
@@ -117,6 +117,7 @@ export class SaludStore {
       sealEquivalentKg: DEFAULT_SEAL_EQUIVALENT_KG,
       weightUnit: "kg",
       theme: "system",
+      accent: "rojo",
       lastBackupAt: null,
       updatedAt: clock().toISOString(),
       // Lo guardado gana; los campos nuevos (p. ej. `theme`) toman su valor por defecto.
@@ -203,6 +204,10 @@ export class SaludStore {
 
   updateTheme(theme: Theme): Promise<void> {
     return this.updateSettings({ theme });
+  }
+
+  updateAccent(accent: AccentColor): Promise<void> {
+    return this.updateSettings({ accent });
   }
 
   // ---- Sesiones ----
@@ -631,6 +636,7 @@ export class SaludStore {
         sealEquivalentKg: backup.settings.sealEquivalentKg,
         weightUnit: backup.settings.weightUnit,
         theme: backup.settings.theme,
+        accent: backup.settings.accent,
       };
       writes.push({ store: "settings", put: this.settingsRecord });
     }

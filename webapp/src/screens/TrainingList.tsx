@@ -53,7 +53,7 @@ export function TrainingList(props: { profile: Profile }) {
           if (!workout) {
             return (
               <div key={testDay} data-testid={`rest-${testDay}`} data-today={isToday || undefined} aria-label={`${name}: descanso`}>
-                <Card class="rest-card">
+                <Card class="rest-card" highlighted={isToday}>
                   <div class="row-between">
                     <span class="section-label">{name.toUpperCase()}</span>
                     {isToday ? <Tag text="Hoy" /> : null}
@@ -85,7 +85,8 @@ export function TrainingList(props: { profile: Profile }) {
               data-workout={workout.dayIndex}
               aria-label={`${name}, ${workout.name}${done ? ", hecho" : ""}${inProgress ? ", en curso" : ""}`}
             >
-              <Card highlighted={pending} class={done || past ? "done-card" : undefined}>
+              {/* Hoy siempre lleva el borde de resaltado; la etiqueta HOY solo si no hay EN CURSO ni HECHO. */}
+              <Card highlighted={isToday} class={done || past ? "done-card" : undefined}>
                 <div class="row-between">
                   <span class="section-label">
                     {name.toUpperCase()} · DÍA {workout.dayIndex}
@@ -93,7 +94,7 @@ export function TrainingList(props: { profile: Profile }) {
                   <span class="tags">
                     {inProgress ? <Tag text="En curso" /> : null}
                     {done ? <Tag text="✓ Hecho" /> : null}
-                    {isToday ? <Tag text="Hoy" filled={pending} /> : null}
+                    {isToday && !inProgress && !done ? <Tag text="Hoy" filled={pending} /> : null}
                   </span>
                 </div>
                 <div class="tile-title">{workout.name}</div>
