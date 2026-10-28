@@ -190,9 +190,6 @@ export function Diet() {
           </>
         ) : null}
 
-        <SectionLabel text="Hidratación y sal" />
-        <NoteRows notes={section("hydration")} />
-
         {/* El postre va después de comida y cena. */}
         {mealKey === "comida" || mealKey === "cena" ? (
           <section class="food-group group-dessert" data-testid="group-dessert">
@@ -200,6 +197,9 @@ export function Diet() {
             <DessertCard date={today} />
           </section>
         ) : null}
+
+        <SectionLabel text="Hidratación y sal" />
+        <NoteRows notes={section("hydration")} />
 
         <SectionLabel text="Suplementación · plan original" />
         <NoteRows notes={section("supplement")} emoji="💊" />
