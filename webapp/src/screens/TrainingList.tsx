@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "preact/hooks";
-import { TRAINING, weekPlan, workoutByKey } from "../domain/catalog";
+import { weekPlan, workoutByKey } from "../domain/catalog";
 import { formatShortDay } from "../domain/dates";
 import type { ScheduleDay } from "../domain/schedule";
 import type { Profile } from "../domain/types";
@@ -103,14 +103,6 @@ export function TrainingList(props: { profile: Profile }) {
             </button>
           );
         })}
-      </div>
-      <p class="footnote">La semana se reorganiza a partir del último entrenamiento hecho. Para hacer otro hoy:</p>
-      <div class="other-workouts">
-        {TRAINING.workouts.map((workout) => (
-          <button key={workout.key} class="chip" onClick={() => openToday(workout.key)} data-testid={`other-${workout.dayIndex}`}>
-            {workout.name}
-          </button>
-        ))}
       </div>
       <div class="button-row">
         <a class="secondary-button" href="#/history" data-testid="open-history">

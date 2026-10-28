@@ -68,17 +68,6 @@ test("registrar una sesión, ver pesos anteriores y conservar todo al recargar",
   await page.getByTestId("day-1").click();
   await expect(page.getByTestId("weight-0-1")).toHaveValue("80,5");
 
-  // Repetir PUSH desde «hacer otro hoy» muestra lo de la última vez.
-  await page.goto("./#/training");
-  await page.getByTestId("other-1").click();
-  await expect(page.getByTestId("previous-0")).toContainText("Última vez");
-  await expect(page.getByTestId("previous-0")).toContainText("80,5×9");
-  // Las repeticiones de la última vez vienen puestas; el peso, como sugerencia.
-  await expect(page.getByTestId("reps-0-1")).toHaveValue("9");
-  await expect(page.getByTestId("weight-0-1")).toHaveAttribute("placeholder", "80,5");
-
-  await page.reload();
-  await expect(page.getByTestId("previous-0")).toContainText("80,5×9");
   await page.goto("./");
   await expect(page.getByTestId("profile-name")).toHaveText("CRISTIAN");
 });
