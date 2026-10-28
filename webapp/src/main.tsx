@@ -22,7 +22,10 @@ async function start(): Promise<void> {
       window.addEventListener("online", () => void cloud.sync());
       document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "visible") void cloud.sync();
+        // Al salir de la app se guarda al momento lo pendiente de subir.
+        else void cloud.saveNow();
       });
+      window.addEventListener("pagehide", () => void cloud.saveNow());
     }
     void requestPersistentStorage();
   } catch (error) {

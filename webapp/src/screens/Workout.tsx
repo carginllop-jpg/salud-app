@@ -1,8 +1,8 @@
 import { useState } from "preact/hooks";
-import { INTENSITY_LABELS, MUSCLE_GROUP_LABELS, workoutByKey, type ExerciseTemplate } from "../domain/catalog";
+import { INTENSITY_LABELS, workoutByKey, type ExerciseTemplate } from "../domain/catalog";
 import { formatLongDay, formatTinyDay } from "../domain/dates";
 import { editableNumber, formatNumber, fromKilograms, parseDecimal, parseInteger, round, toKilograms } from "../domain/numbers";
-import { repsLabel, targetSummary } from "../domain/planning";
+import { repsLabel } from "../domain/planning";
 import type { Profile, Session, SetEntry, SetLog, WeightUnit } from "../domain/types";
 import { ValidationError } from "../domain/validation";
 import type { SaludStore } from "../data/store";
@@ -17,12 +17,14 @@ interface RowText {
 
 const EMPTY_ROW: RowText = { weight: "", reps: "" };
 
+/** Notas del plan que no se muestran porque no aportan al anotar la sesión. */
+const HIDDEN_NOTES = new Set(["Trabajo pesado y analítico."]);
+
 /** Versiones cortas de las notas del plan, para que quepan en una línea. */
 const SHORT_EXERCISE_NOTES: Record<string, string> = {
   "Realizamos parciales cuando lleguemos al fallo, máxima intensidad.": "Parciales al llegar al fallo, a tope",
   "Realizamos parciales en estiramiento cuando lleguemos al fallo, máxima intensidad.": "Parciales en estiramiento al fallo, a tope",
   "RIR 0 (fallo).": "Al fallo (RIR 0)",
-  "Trabajo pesado y analítico.": "Pesado y analítico",
 };
 const rowKey = (exerciseKey: string, setNumber: number) => `${exerciseKey}|${setNumber}`;
 
@@ -186,11 +188,8 @@ function ExerciseCard(props: {
         <h3 class="exercise-name">{exercise.name}</h3>
         {exercise.intensityMethod ? <Tag text={INTENSITY_LABELS[exercise.intensityMethod]} /> : null}
       </div>
-      <div class="muted mono small">
-        {MUSCLE_GROUP_LABELS[exercise.muscleGroup].toUpperCase()} · {targetSummary(exercise.targets)}
-      </div>
       {/* La nota de dolor ya la explica la casilla de la alternativa. */}
-      {exercise.notes && !(exercise.painAlternative && exercise.notes.toLowerCase().includes(exercise.painAlternative.toLowerCase())) ? (
+      {exercise.notes && !HIDDEN_NOTES.has(exercise.notes) && !(exercise.painAlternative && exercise.notes.toLowerCase().includes(exercise.painAlternative.toLowerCase())) ? (
         <p class="note one-line">ⓘ {SHORT_EXERCISE_NOTES[exercise.notes] ?? exercise.notes}</p>
       ) : null}
       {exercise.painAlternative ? (
@@ -210,11 +209,6 @@ function ExerciseCard(props: {
         </p>
       ) : null}
 
-      <div class="set-header mono" aria-hidden="true">
-        <span>SERIE</span>
-        <span>{unit.toUpperCase()}</span>
-        <span>REPS</span>
-      </div>
       {Array.from({ length: rowCount }, (_, offset) => offset + 1).map((setNumber) => {
         const key = rowKey(exercise.key, setNumber);
         const target = exercise.targets[setNumber - 1];

@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import { goBack, type Route } from "./router";
 
 const SWIPE_MIN_DISTANCE = 70;
@@ -45,6 +45,17 @@ export function Screen(props: {
   const dragContent = props.dragContent === true;
   const edgeBack = props.edgeBack === true;
 
+  const dragging = useRef(false);
+
+  /** Devuelve el contenido a su sitio; sin animación cuando acaba de cambiar (p. ej. otra comida). */
+  const resetDrag = (animated: boolean) => {
+    dragging.current = false;
+    const element = main.current;
+    if (!element || !element.style.transform) return;
+    element.style.transition = animated ? "transform 0.18s ease-out" : "none";
+    element.style.transform = "";
+  };
+
   // En cuanto el gesto es claramente horizontal se bloquea el scroll vertical de iOS. Si no, iOS
   // arranca un scroll con inercia y el primer toque en la pantalla nueva solo sirve para frenarlo.
   useEffect(() => {
@@ -53,6 +64,8 @@ export function Screen(props: {
     let origin: { x: number; y: number } | null = null;
     let horizontal = false;
     const onStart = (event: TouchEvent) => {
+      // Un toque nuevo nunca empieza con la pantalla desplazada por un gesto anterior.
+      resetDrag(false);
       const touch = event.touches[0];
       origin = touch && event.touches.length === 1 && !ignoresSwipe(event.target) ? { x: touch.clientX, y: touch.clientY } : null;
       horizontal = false;
@@ -67,26 +80,34 @@ export function Screen(props: {
       if (event.cancelable) event.preventDefault();
       // El contenido acompaña al dedo (salvo al volver desde el borde).
       if (dragContent && main.current && !(edgeBack && origin.x <= EDGE_WIDTH)) {
+        dragging.current = true;
         main.current.style.transition = "none";
         main.current.style.transform = `translateX(${dx * 0.6}px)`;
       }
     };
     const onEnd = () => {
-      if (!main.current || !main.current.style.transform) return;
-      main.current.style.transition = "transform 0.18s ease-out";
-      main.current.style.transform = "";
+      origin = null;
+      resetDrag(true);
     };
     element.addEventListener("touchstart", onStart, { passive: true });
     element.addEventListener("touchmove", onMove, { passive: false });
-    element.addEventListener("touchend", onEnd, { passive: true });
-    element.addEventListener("touchcancel", onEnd, { passive: true });
+    // Si el gesto cambió el contenido (otra comida), el elemento tocado ya no está en la página y su
+    // `touchend` no llega a nadie. Por eso el contenido se recoloca también en `pointerup` (que iOS
+    // envía antes de redibujar), en cada toque nuevo y en cada redibujado sin arrastre en curso.
+    window.addEventListener("touchend", onEnd, { passive: true });
+    window.addEventListener("touchcancel", onEnd, { passive: true });
     return () => {
       element.removeEventListener("touchstart", onStart);
       element.removeEventListener("touchmove", onMove);
-      element.removeEventListener("touchend", onEnd);
-      element.removeEventListener("touchcancel", onEnd);
+      window.removeEventListener("touchend", onEnd);
+      window.removeEventListener("touchcancel", onEnd);
+      resetDrag(false);
     };
   }, [dragContent, edgeBack]);
+  useLayoutEffect(() => {
+    if (!dragging.current) resetDrag(false);
+  });
+
   const back = props.route ? () => goBack(props.route!) : undefined;
   const right = props.onSwipeRight ?? back;
   const left = props.onSwipeLeft;
@@ -97,7 +118,12 @@ export function Screen(props: {
     if (!origin) return;
     const dx = x - origin.x;
     const dy = y - origin.y;
-    if (Math.abs(dx) < SWIPE_MIN_DISTANCE || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    if (Math.abs(dx) < SWIPE_MIN_DISTANCE || Math.abs(dx) < Math.abs(dy) * 1.5) {
+      resetDrag(true);
+      return;
+    }
+    // El gesto navega: el contenido nuevo aparece ya en su sitio.
+    resetDrag(false);
     if (dx > 0 && edgeBack && origin.x <= EDGE_WIDTH) back?.();
     else if (dx > 0) right?.();
     else left?.();
@@ -114,6 +140,7 @@ export function Screen(props: {
       onPointerUp={(event) => end(event.clientX, event.clientY)}
       onPointerCancel={() => {
         start.current = null;
+        resetDrag(true);
       }}
     >
       <header class={`header${props.subheader ? "" : " header-bare"}`}>

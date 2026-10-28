@@ -83,6 +83,10 @@ export interface StoreOptions {
 export class SaludStore {
   private readonly listeners = new Set<() => void>();
   private readonly writeListeners = new Set<(writes: readonly Write[]) => void>();
+  // Índices calculados bajo demanda; se descartan en cada cambio (todos pasan por `persist`).
+  // Evitan recorrer todas las series en cada consulta, que con meses de datos se notaría.
+  private setsBySession: Map<string, readonly SetLog[]> | null = null;
+  private readonly completedByProfile = new Map<ProfileId, readonly Session[]>();
   private pending: Promise<void> = Promise.resolve();
   saveError: string | null = null;
 
@@ -140,6 +144,8 @@ export class SaludStore {
 
   /** Las escrituras se encadenan para que lleguen a disco en el mismo orden en que se hicieron. */
   private persist(writes: Write[], local = true): Promise<void> {
+    this.setsBySession = null;
+    this.completedByProfile.clear();
     this.notify();
     if (local) for (const listener of this.writeListeners) listener(writes);
     this.pending = this.pending
@@ -205,10 +211,16 @@ export class SaludStore {
     return this.sessions.get(id);
   }
 
-  completedSessions(profileId: ProfileId): Session[] {
-    return [...this.sessions.values()]
-      .filter((session) => session.profileId === profileId && session.status === "completed")
-      .sort((a, b) => (b.finishedAt ?? "").localeCompare(a.finishedAt ?? ""));
+  /** Sesiones terminadas, de la más reciente a la más antigua. No modificar el resultado. */
+  completedSessions(profileId: ProfileId): readonly Session[] {
+    let cached = this.completedByProfile.get(profileId);
+    if (!cached) {
+      cached = [...this.sessions.values()]
+        .filter((session) => session.profileId === profileId && session.status === "completed")
+        .sort((a, b) => (b.finishedAt ?? "").localeCompare(a.finishedAt ?? ""));
+      this.completedByProfile.set(profileId, cached);
+    }
+    return cached;
   }
 
   lastCompletedSession(profileId: ProfileId, workoutKey?: string): Session | undefined {
@@ -282,10 +294,19 @@ export class SaludStore {
     return session;
   }
 
-  setsForSession(sessionId: string): SetLog[] {
-    return [...this.sets.values()]
-      .filter((set) => set.sessionId === sessionId)
-      .sort((a, b) => a.setNumber - b.setNumber);
+  /** Series de la sesión ordenadas por número. No modificar el resultado. */
+  setsForSession(sessionId: string): readonly SetLog[] {
+    if (!this.setsBySession) {
+      const index = new Map<string, SetLog[]>();
+      for (const set of this.sets.values()) {
+        const list = index.get(set.sessionId);
+        if (list) list.push(set);
+        else index.set(set.sessionId, [set]);
+      }
+      for (const list of index.values()) list.sort((a, b) => a.setNumber - b.setNumber);
+      this.setsBySession = index;
+    }
+    return this.setsBySession.get(sessionId) ?? [];
   }
 
   exerciseLog(sessionId: string, exerciseKey: string): ExerciseLog | undefined {

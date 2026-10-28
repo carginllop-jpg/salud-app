@@ -13,6 +13,8 @@ const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 const PUSH_BATCH = 100;
 const PULL_LIMIT = 500;
 const SYNC_DELAY_MS = 2_000;
+/** Los cambios pendientes se guardan agrupados, no en cada pulsación. */
+const SAVE_DELAY_MS = 500;
 
 interface Pending {
   store: DataStoreName;
@@ -103,6 +105,7 @@ export class CloudSync {
   private running: Promise<void> | null = null;
   private again = false;
   private timer: ReturnType<typeof setTimeout> | null = null;
+  private saveTimer: ReturnType<typeof setTimeout> | null = null;
   private seq = 0;
 
   private constructor(
@@ -207,8 +210,20 @@ export class CloudSync {
         this.markPending(write.store, write.delete, now);
       }
     }
-    void this.store.saveSyncState(this.state);
+    this.saveSoon();
     this.schedule();
+  }
+
+  private saveSoon(): void {
+    if (this.saveTimer) clearTimeout(this.saveTimer);
+    this.saveTimer = setTimeout(() => void this.saveNow(), SAVE_DELAY_MS);
+  }
+
+  /** Guarda ya los cambios pendientes de subir (p. ej. al salir de la app). */
+  saveNow(): Promise<void> {
+    if (this.saveTimer) clearTimeout(this.saveTimer);
+    this.saveTimer = null;
+    return this.store.saveSyncState(this.state);
   }
 
   /** Sincroniza poco después del último cambio, para agrupar varias series en un envío. */

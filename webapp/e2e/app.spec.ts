@@ -360,3 +360,39 @@ test("inicio: gráfica semanal en focas con el emoji del perfil", async ({ page 
   await expect(page.getByTestId("weekly-seals-value")).toHaveText("10 focas");
   await expect(page.getByTestId("weekly-seals").locator(".trend-emoji")).toHaveText("🦭");
 });
+
+test("COMIDA: al cambiar de comida arrastrando, la pantalla vuelve a su sitio", async ({ page }) => {
+  await page.goto("./");
+  await chooseProfile(page, "cristian");
+  await page.getByTestId("tile-diet").click();
+  await expect(page.getByTestId("meal-desayuno")).toHaveAttribute("aria-checked", "true");
+  // Gesto táctil real: el contenido sigue al dedo, cambia la comida (el elemento tocado
+  // desaparece) y el «touchend» llega a ese elemento ya retirado de la página.
+  const transform = await page.evaluate(async () => {
+    const target = document.querySelector(".food-row")!;
+    // El WebKit de las pruebas no permite construir Touch: se imita con las mismas propiedades.
+    const fire = (type: string, x: number, on: Element) => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      const touches = type === "touchend" ? [] : [{ clientX: x, clientY: 300 }];
+      Object.defineProperty(event, "touches", { value: touches });
+      on.dispatchEvent(event);
+    };
+    const pointer = (type: string, x: number) =>
+      target.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: x, clientY: 300, pointerType: "touch" }));
+    // Orden de iOS: pointer antes que touch; al levantar el dedo se cambia de comida y se redibuja
+    // antes de que llegue el «touchend».
+    pointer("pointerdown", 300);
+    fire("touchstart", 300, target);
+    fire("touchmove", 200, target);
+    fire("touchmove", 100, target);
+    const moved = (document.querySelector("main") as HTMLElement).style.transform;
+    pointer("pointerup", 100);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    fire("touchend", 100, target);
+    return { moved, after: (document.querySelector("main") as HTMLElement).style.transform, attached: target.isConnected };
+  });
+  expect(transform.moved).toContain("translateX");
+  expect(transform.attached).toBe(false);
+  expect(transform.after).toBe("");
+  await expect(page.getByTestId("meal-comida")).toHaveAttribute("aria-checked", "true");
+});

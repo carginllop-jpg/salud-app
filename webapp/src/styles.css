@@ -505,7 +505,6 @@ select:focus {
   background: var(--fill);
 }
 
-.set-header,
 .set-row {
   display: grid;
   grid-template-columns: 52px minmax(0, 1fr) minmax(0, 1fr);
@@ -545,12 +544,6 @@ select:focus {
   min-height: 56px;
   font-size: 1.1em;
   letter-spacing: 0.12em;
-}
-
-.set-header {
-  font-size: 0.65em;
-  letter-spacing: 0.1em;
-  color: var(--muted);
 }
 
 .set-label {

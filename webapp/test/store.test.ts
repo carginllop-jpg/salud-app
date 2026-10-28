@@ -281,3 +281,52 @@ describe("actualizaciones de la base de datos", () => {
     expect(await store.loadSyncState()).toBeUndefined();
   });
 });
+
+describe("rendimiento e índices", () => {
+  it("los índices en caché se actualizan con cada cambio", async () => {
+    const { store, clock } = await openStore();
+    const first = await completeSession(store, clock, "carlos", "d1", [[80, 8]]);
+    expect(store.setsForSession(first.id)).toHaveLength(1);
+    expect(store.completedSessions("carlos")).toHaveLength(1);
+
+    await store.saveSet(first.id, firstExerciseKey("d1"), 2, { weightKg: 82, reps: 7, rir: null, completed: true });
+    expect(store.setsForSession(first.id).map((set) => set.setNumber)).toEqual([1, 2]);
+
+    const second = await completeSession(store, clock, "carlos", "d2", [[40, 12]]);
+    expect(store.completedSessions("carlos").map((session) => session.id)).toEqual([second.id, first.id]);
+
+    await store.deleteSession(first.id);
+    expect(store.setsForSession(first.id)).toEqual([]);
+    expect(store.completedSessions("carlos").map((session) => session.id)).toEqual([second.id]);
+  });
+
+  it("un año de entrenamientos se consulta rápido", async () => {
+    const { store, clock } = await openStore();
+    const days = ["d1", "d2", "d3", "d4"];
+    for (let week = 0; week < 52; week++) {
+      for (const day of days) {
+        clock.advance(60 * 24);
+        const session = store.openSession("carlos", day);
+        for (const exercise of workoutByKey(day)!.exercises) {
+          for (let set = 1; set <= 3; set++) {
+            void store.saveSet(session.id, exercise.key, set, { weightKg: 50, reps: 10, rir: null, completed: true });
+          }
+        }
+        void store.finishSession(session.id);
+      }
+    }
+    await store.flush();
+    const started = performance.now();
+    for (let render = 0; render < 20; render++) {
+      store.progressRecords("carlos", null);
+      store.schedule("carlos");
+      for (const day of days) {
+        for (const exercise of workoutByKey(day)!.exercises) store.previousSets("carlos", exercise.key, false, null);
+      }
+    }
+    const perRender = (performance.now() - started) / 20;
+    expect(store.completedSessions("carlos")).toHaveLength(208);
+    // Holgado para un ordenador de pruebas lento; antes de los índices eran cientos de ms.
+    expect(perRender).toBeLessThan(40);
+  });
+});
