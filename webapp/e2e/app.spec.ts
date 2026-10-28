@@ -18,6 +18,17 @@ test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(MONDAY);
 });
 
+/** El centro del elemento queda cerca del centro de la pantalla. */
+async function expectNearMiddle(page: Page, testId: string) {
+  await expect
+    .poll(async () => {
+      const box = await page.getByTestId(testId).boundingBox();
+      const height = page.viewportSize()!.height;
+      return box ? Math.abs(box.y + box.height / 2 - height / 2) / height : 1;
+    })
+    .toBeLessThan(0.2);
+}
+
 async function chooseProfile(page: Page, id: "cristian" | "carlos") {
   await page.getByTestId(`profile-${id}`).click();
   await expect(page.getByTestId("profile-name")).toHaveText(id.toUpperCase());
@@ -29,7 +40,7 @@ test("primer inicio: selector de perfil y aviso de instalación", async ({ page 
   await expect(page.getByTestId("profile-cristian")).toContainText("CRISTIAN");
   await expect(page.getByTestId("profile-carlos")).toContainText("CARLOS");
   await chooseProfile(page, "cristian");
-  await expect(page.getByTestId("tile-training")).toContainText("Sugerido: Día 1 — PUSH");
+  await expect(page.getByTestId("tile-training")).toContainText("Hoy: Día 1 — PUSH");
 });
 
 test("registrar una sesión, ver pesos anteriores y conservar todo al recargar", async ({ page }) => {
@@ -40,7 +51,9 @@ test("registrar una sesión, ver pesos anteriores y conservar todo al recargar",
   await expect(page.locator('[data-testid^="rest-"]')).toHaveCount(3);
   await expect(page.getByTestId("rest-3")).toContainText("DESCANSO");
   await expect(page.getByTestId("rest-3")).toContainText("12.000 pasos");
-  await expect(page.getByTestId("day-1")).toContainText("SUGERIDO");
+  await expect(page.getByTestId("day-1")).toContainText("HOY");
+  await expect(page.getByTestId("day-1")).toContainText("PUSH");
+  await expectNearMiddle(page, "day-1");
   await page.getByTestId("day-1").click();
 
   await expect(page.getByTestId("rir-0-1")).toHaveCount(0);
@@ -50,7 +63,7 @@ test("registrar una sesión, ver pesos anteriores y conservar todo al recargar",
   await page.getByTestId("finish").click();
 
   await expect(page.getByTestId("day-1")).toContainText("HECHO");
-  await expect(page.getByTestId("day-2")).toContainText("SUGERIDO");
+  await expect(page.getByTestId("day-2")).toContainText("PULL");
   await page.getByTestId("day-1").click();
   await expect(page.getByTestId("weight-0-1")).toHaveValue("80,5");
 
@@ -66,29 +79,33 @@ test("registrar una sesión, ver pesos anteriores y conservar todo al recargar",
   await expect(page.getByTestId("profile-name")).toHaveText("CRISTIAN");
 });
 
-test("EN CURSO solo con datos y la semana se reorganiza al entrenar otro día", async ({ page }) => {
+test("EN CURSO solo con datos, pasa a HOY y la semana se reorganiza", async ({ page }) => {
   await page.goto("./");
   await chooseProfile(page, "carlos");
   await page.getByTestId("tile-training").click();
   await page.getByTestId("day-4").click();
   await swipe(page, "right");
-  await expect(page.getByTestId("day-4")).not.toContainText("EN CURSO");
+  await expect(page.getByTestId("day-1")).toContainText("PUSH");
+  await expect(page.locator("text=EN CURSO")).toHaveCount(0);
 
+  // Lunes: se empieza LEG (previsto el jueves) en lugar de PUSH; pasa a hoy y el resto sigue desde ahí.
   await page.getByTestId("day-4").click();
   await page.getByTestId("reps-0-1").fill("8");
   await swipe(page, "right");
-  await expect(page.getByTestId("day-4")).toContainText("EN CURSO");
+  await expect(page.getByTestId("day-1")).toContainText("LEG");
+  await expect(page.getByTestId("day-1")).toContainText("EN CURSO");
+  await expect(page.getByTestId("day-2")).toContainText("TORSO");
+  await expect(page.getByTestId("rest-3")).toBeVisible();
+  await expect(page.getByTestId("rest-4")).toBeVisible();
+  await expect(page.getByTestId("day-5")).toContainText("PUSH");
 
-  // Lunes: se hace LEG en lugar de PUSH y el resto de la semana sigue desde ahí.
-  await page.getByTestId("day-4").click();
+  await page.getByTestId("day-1").click();
   await page.getByTestId("weight-0-1").fill("100");
   await page.getByTestId("finish").click();
   await expect(page.getByTestId("day-1")).toContainText("LEG");
   await expect(page.getByTestId("day-1")).toContainText("HECHO");
   await expect(page.getByTestId("day-2")).toContainText("TORSO");
-  await expect(page.getByTestId("day-2")).toContainText("SUGERIDO");
-  await expect(page.getByTestId("rest-3")).toBeVisible();
-  await expect(page.getByTestId("day-5")).toContainText("PUSH");
+  await expect(page.getByTestId("tile-training")).toHaveCount(0);
 });
 
 test("ACABADO sin series anotadas o con una a medias muestra el motivo", async ({ page }) => {
@@ -106,14 +123,19 @@ test("ACABADO sin series anotadas o con una a medias muestra el motivo", async (
 test("peso y grasa por perfil, sin mezclar datos", async ({ page }) => {
   await page.goto("./");
   await chooseProfile(page, "carlos");
+  await expect(page.getByTestId("metric-reminder")).toBeVisible();
   await page.getByTestId("tile-progress").click();
-  await page.getByTestId("today-weight").fill("91,4");
+  await page.getByTestId("today-weight").fill("95");
+  await page.getByTestId("save-today").click();
+  await expect(page.getByText("entre 70 y 90 kg")).toBeVisible();
+  await page.getByTestId("today-weight").fill("88,4");
   await page.getByTestId("today-fat").fill("17");
   await page.getByTestId("save-today").click();
-  await expect(page.getByTestId("latest-weight")).toContainText("91,4");
+  await expect(page.getByTestId("latest-weight")).toContainText("88,4");
   await expect(page.getByTestId("latest-weight")).toContainText("focas");
 
   await page.goto("./");
+  await expect(page.getByTestId("metric-reminder")).toHaveCount(0);
   await swipe(page, "right");
   await chooseProfile(page, "cristian");
   await page.getByTestId("tile-progress").click();

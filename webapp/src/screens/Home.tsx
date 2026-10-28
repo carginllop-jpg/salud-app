@@ -8,15 +8,18 @@ import { InstallHint } from "./InstallHint";
 
 export function Home(props: { profile: Profile }) {
   const store = useStore();
-  const suggestedKey = store.suggestedWorkoutKey(props.profile.id);
-  const suggested = suggestedKey ? workoutByKey(suggestedKey) : undefined;
+  const today = store.schedule(props.profile.id).find((day) => day.date.toDateString() === new Date().toDateString());
+  const todayWorkout = today?.workoutKey ? workoutByKey(today.workoutKey) : undefined;
+  const todayLabel = todayWorkout ? `Hoy: ${todayWorkout.title}${today?.status === "done" ? " ✓" : ""}` : "Registrar entrenamiento";
   const latest = store.metrics(props.profile.id).at(-1);
+  const metricDue = store.metricReminderDue(props.profile.id);
   const backupDue = needsBackupReminder(store.settings.lastBackupAt, store.counts().sessions + store.counts().metrics);
 
   return (
     <Screen
       title={props.profile.name}
       hideTitle
+      contentClass="home"
       onSwipeRight={() => void store.selectProfile(null)}
       swipeRightLabel="Cambiar de perfil"
       onSwipeLeft={() => navigate({ name: "settings" })}
@@ -35,10 +38,17 @@ export function Home(props: { profile: Profile }) {
           Hace tiempo que no guardas una copia de seguridad. Ve a Ajustes → Copia de seguridad.
         </a>
       ) : null}
+      <div class="home-bottom">
+      {metricDue ? (
+        <a class="notice metric-reminder" href="#/progress" data-testid="metric-reminder">
+          <span aria-hidden="true">⚖️</span>{" "}
+          {latest ? "Han pasado 7 días: toca registrar peso y grasa de esta semana." : "Registra tu peso y grasa de esta semana."}
+        </a>
+      ) : null}
       <div class="stack home-tiles">
         <Tile
           title="ENTRENE"
-          subtitle={suggested ? `Sugerido: ${suggested.title}` : "Registrar entrenamiento"}
+          subtitle={todayLabel}
           icon="▲"
           href="#/training"
           testId="tile-training"
@@ -55,6 +65,7 @@ export function Home(props: { profile: Profile }) {
       <p class="swipe-hint" aria-hidden="true">
         ← AJUSTES · PERFILES →
       </p>
+      </div>
     </Screen>
   );
 }

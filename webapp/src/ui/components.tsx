@@ -28,6 +28,7 @@ export function Screen(props: {
   swipeLeftLabel?: string;
   /** Contenido que se queda fijo arriba al hacer scroll. */
   subheader?: ComponentChildren;
+  contentClass?: string;
   children: ComponentChildren;
 }) {
   const start = useRef<{ x: number; y: number } | null>(null);
@@ -72,7 +73,7 @@ export function Screen(props: {
           </button>
         ) : null}
       </nav>
-      <main class="content">
+      <main class={`content${props.contentClass ? ` ${props.contentClass}` : ""}`}>
         {props.hideTitle ? null : <h1 class="page-title">{props.title}</h1>}
         {props.children}
       </main>

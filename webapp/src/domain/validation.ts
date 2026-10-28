@@ -2,7 +2,11 @@ export const LIMITS = {
   liftedWeightKg: { min: 0, max: 1000 },
   reps: { min: 0, max: 100 },
   rir: { min: 0, max: 10 },
-  bodyWeightKg: { min: 20, max: 400 },
+  bodyWeightKg: { min: 70, max: 90 },
+  /** Cambio máximo del peso corporal por cada semana transcurrida. */
+  bodyWeightWeeklyChangeKg: 4,
+  /** Las copias de seguridad aceptan cualquier peso razonable para no rechazar datos antiguos. */
+  importedBodyWeightKg: { min: 20, max: 400 },
   bodyFatPercent: { min: 1, max: 75 },
   sealEquivalentKg: { min: 1, max: 5000 },
 } as const;
@@ -38,7 +42,7 @@ export function validateRIR(value: number | null): void {
 
 export function validateBodyWeight(value: number): void {
   if (!inRange(value, LIMITS.bodyWeightKg)) {
-    throw new ValidationError("El peso corporal debe estar entre 20 y 400 kg.");
+    throw new ValidationError("El peso corporal debe estar entre 70 y 90 kg.");
   }
 }
 
@@ -51,5 +55,17 @@ export function validateBodyFat(value: number | null): void {
 export function validateSealEquivalent(value: number): void {
   if (!inRange(value, LIMITS.sealEquivalentKg)) {
     throw new ValidationError("La equivalencia debe estar entre 1 y 5000 kg.");
+  }
+}
+
+/**
+ * El peso no puede variar más de 4 kg por semana respecto a otra medición.
+ * @param weeks semanas entre ambas mediciones (al menos 1).
+ */
+export function validateBodyWeightChange(weightKg: number, otherKg: number, weeks: number): void {
+  const allowed = LIMITS.bodyWeightWeeklyChangeKg * Math.max(1, weeks);
+  if (Math.abs(weightKg - otherKg) > allowed + 1e-9) {
+    const other = String(Math.round(otherKg * 10) / 10).replace(".", ",");
+    throw new ValidationError(`El peso no puede cambiar más de ${allowed} kg respecto a ${other} kg (máx. 4 kg por semana).`);
   }
 }

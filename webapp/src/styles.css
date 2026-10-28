@@ -926,6 +926,23 @@ select:focus {
   gap: 8px;
 }
 
+/* Inicio a pantalla completa: los accesos van abajo, al alcance del pulgar. */
+.home {
+  min-height: calc(100svh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);
+}
+
+.home-bottom {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.metric-reminder {
+  font-weight: 700;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
 /* Los tres accesos de inicio ocupan al menos dos tercios de la pantalla. */
 .home-tiles {
   min-height: 67svh;

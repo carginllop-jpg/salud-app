@@ -1,31 +1,27 @@
+import { useEffect, useRef } from "preact/hooks";
 import { TRAINING, weekPlan, workoutByKey } from "../domain/catalog";
 import { formatShortDay } from "../domain/dates";
-import { buildWeekSchedule, type ScheduleDay } from "../domain/schedule";
+import type { ScheduleDay } from "../domain/schedule";
 import type { Profile } from "../domain/types";
 import { useStore } from "../ui/context";
-import { Card, SectionLabel, Screen, Tag } from "../ui/components";
+import { Card, Screen, Tag } from "../ui/components";
 import { navigate } from "../ui/router";
 
 const WEEK = weekPlan();
-const PATTERN = WEEK.map((day) => day.workout?.key ?? null);
 const DAY_NAMES = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
 const TRAINING_ACTIVITY = WEEK.find((day) => day.workout)?.activity ?? [];
 const REST_ACTIVITY = WEEK.find((day) => !day.workout)?.activity ?? [];
 
 export function TrainingList(props: { profile: Profile }) {
   const store = useStore();
-  const suggested = store.suggestedWorkoutKey(props.profile.id);
-  const completed = store.completedSessions(props.profile.id).map((session) => ({
-    sessionId: session.id,
-    workoutKey: session.workoutKey,
-    date: new Date(session.date),
-  }));
-  const schedule = buildWeekSchedule(new Date(), PATTERN, completed);
+  const schedule = store.schedule(props.profile.id);
+  const current = store.currentWorkoutKey(props.profile.id);
+  const list = useRef<HTMLDivElement>(null);
 
-  // SUGERIDO y EN CURSO se marcan en la primera aparición desde hoy de cada entrenamiento.
-  const upcoming = (day: ScheduleDay) => day.status === "today" || day.status === "planned";
-  const firstUpcoming = (key: string) => schedule.find((day) => upcoming(day) && day.workoutKey === key);
-  const suggestedDay = suggested ? firstUpcoming(suggested) : undefined;
+  // HOY queda a media pantalla, al alcance del pulgar, con los dos días anteriores encima.
+  useEffect(() => {
+    list.current?.querySelector("[data-today]")?.scrollIntoView({ block: "center" });
+  }, []);
 
   const openToday = (workoutKey: string) => {
     const session = store.openSession(props.profile.id, workoutKey);
@@ -47,8 +43,7 @@ export function TrainingList(props: { profile: Profile }) {
 
   return (
     <Screen title="ENTRENE" route={{ name: "training" }}>
-      <SectionLabel text="Esta semana" dot />
-      <div class="stack">
+      <div class="stack" ref={list}>
         {schedule.map((day) => {
           const name = DAY_NAMES[day.weekday] ?? "";
           const isToday = day.status === "today" || (day.status === "done" && day.date.toDateString() === new Date().toDateString());
@@ -58,7 +53,7 @@ export function TrainingList(props: { profile: Profile }) {
           if (!workout) {
             const past = day.status === "past";
             return (
-              <div key={testDay} data-testid={`rest-${testDay}`} aria-label={`${name}: ${past ? "sin entreno" : "descanso"}`}>
+              <div key={testDay} data-testid={`rest-${testDay}`} data-today={isToday || undefined} aria-label={`${name}: ${past ? "sin entreno" : "descanso"}`}>
                 <Card class="rest-card">
                   <div class="row-between">
                     <span class="section-label">{name.toUpperCase()}</span>
@@ -72,8 +67,8 @@ export function TrainingList(props: { profile: Profile }) {
           }
 
           const done = day.status === "done";
-          const isSuggested = !done && suggestedDay === day;
-          const inProgress = !done && firstUpcoming(workout.key) === day && store.hasDraftWithData(props.profile.id, workout.key);
+          const pending = day.status === "today";
+          const inProgress = pending && current === workout.key;
           const last = store.lastCompletedSession(props.profile.id, workout.key);
           const detail = done
             ? `${workout.exercises.length} ejercicios · hecho`
@@ -84,19 +79,19 @@ export function TrainingList(props: { profile: Profile }) {
               class="card-button"
               onClick={() => open(day)}
               data-testid={`day-${testDay}`}
+              data-today={isToday || undefined}
               data-workout={workout.dayIndex}
-              aria-label={`${name}, ${workout.name}${done ? ", hecho" : ""}${isSuggested ? ", sugerido" : ""}`}
+              aria-label={`${name}, ${workout.name}${done ? ", hecho" : ""}${inProgress ? ", en curso" : ""}`}
             >
-              <Card highlighted={isSuggested} class={done ? "done-card" : undefined}>
+              <Card highlighted={pending} class={done ? "done-card" : undefined}>
                 <div class="row-between">
                   <span class="section-label">
                     {name.toUpperCase()} · DÍA {workout.dayIndex}
                   </span>
                   <span class="tags">
-                    {isToday ? <Tag text="Hoy" /> : null}
-                    {done ? <Tag text="✓ Hecho" /> : null}
-                    {isSuggested ? <Tag text="Sugerido" filled /> : null}
                     {inProgress ? <Tag text="En curso" /> : null}
+                    {done ? <Tag text="✓ Hecho" /> : null}
+                    {isToday ? <Tag text="Hoy" filled={pending} /> : null}
                   </span>
                 </div>
                 <div class="tile-title">{workout.name}</div>

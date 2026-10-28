@@ -1,4 +1,6 @@
-import { exerciseByKey, PROFILES, TRAINING } from "../domain/catalog";
+import { exerciseByKey, PROFILES, TRAINING, weekPlan } from "../domain/catalog";
+import { buildSchedule, type ScheduleDay } from "../domain/schedule";
+import { dateFromDayKey, dayKey, startOfWeek } from "../domain/dates";
 import { suggestedWorkoutKey } from "../domain/planning";
 import type { ProgressRecord } from "../domain/progress";
 import type {
@@ -16,6 +18,7 @@ import {
   ValidationError,
   validateBodyFat,
   validateBodyWeight,
+  validateBodyWeightChange,
   validateLiftedWeight,
   validateReps,
   validateRIR,
@@ -40,6 +43,22 @@ export function metricId(profileId: ProfileId, day: string): string {
 
 function byId<T extends { id: string }>(items: readonly T[]): Map<string, T> {
   return new Map(items.map((item) => [item.id, item]));
+}
+
+const WEEK_PATTERN = weekPlan().map((day) => day.workout?.key ?? null);
+
+/** Días naturales entre dos claves `yyyy-MM-dd` (redondeado por los cambios de hora). */
+function daysBetween(from: string, to: string): number {
+  return Math.round((dateFromDayKey(to).getTime() - dateFromDayKey(from).getTime()) / 86_400_000);
+}
+
+/** Clave del lunes de la semana que contiene `day`. */
+function weekOf(day: string): string {
+  return dayKey(startOfWeek(dateFromDayKey(day)));
+}
+
+function weeksBetween(a: string, b: string): number {
+  return Math.abs(Math.round(daysBetween(weekOf(a), weekOf(b)) / 7));
 }
 
 function hasData(set: SetLog): boolean {
@@ -200,6 +219,28 @@ export class SaludStore {
     return draft !== undefined && this.setsForSession(draft.id).some(hasData);
   }
 
+  /** Entrenamiento EN CURSO: el borrador con datos tocado más recientemente. */
+  currentWorkoutKey(profileId: ProfileId): string | null {
+    let best: { key: string; at: string } | null = null;
+    for (const session of this.sessions.values()) {
+      if (session.profileId !== profileId || session.status !== "inProgress") continue;
+      for (const set of this.setsForSession(session.id)) {
+        if (hasData(set) && (best === null || set.updatedAt > best.at)) best = { key: session.workoutKey, at: set.updatedAt };
+      }
+    }
+    return best?.key ?? null;
+  }
+
+  /** Los dos días anteriores, hoy y los cuatro siguientes del perfil. */
+  schedule(profileId: ProfileId): ScheduleDay[] {
+    const completed = this.completedSessions(profileId).map((session) => ({
+      sessionId: session.id,
+      workoutKey: session.workoutKey,
+      date: new Date(session.date),
+    }));
+    return buildSchedule(new Date(this.now()), WEEK_PATTERN, completed, this.currentWorkoutKey(profileId));
+  }
+
   suggestedWorkoutKey(profileId: ProfileId): string | null {
     return suggestedWorkoutKey(TRAINING.workouts, this.lastCompletedSession(profileId)?.workoutKey ?? null);
   }
@@ -353,19 +394,42 @@ export class SaludStore {
 
   // ---- Métricas corporales ----
 
+  /** Una medición por semana (la última anotada), ordenadas por fecha. */
   metrics(profileId: ProfileId): BodyMetric[] {
-    return [...this.metricsById.values()]
-      .filter((metric) => metric.profileId === profileId)
-      .sort((a, b) => a.day.localeCompare(b.day));
+    const byWeek = new Map<string, BodyMetric>();
+    for (const metric of this.allMetrics(profileId)) byWeek.set(weekOf(metric.day), metric);
+    return [...byWeek.values()];
   }
 
   metric(profileId: ProfileId, day: string): BodyMetric | undefined {
     return this.metricsById.get(metricId(profileId, day));
   }
 
+  /** Medición de la semana (lunes a domingo) que contiene `day`. */
+  metricForWeek(profileId: ProfileId, day: string): BodyMetric | undefined {
+    const week = weekOf(day);
+    return this.metrics(profileId).find((metric) => weekOf(metric.day) === week);
+  }
+
+  /** Han pasado 7 días o más desde la última medición, o no hay ninguna. */
+  metricReminderDue(profileId: ProfileId): boolean {
+    const latest = this.metrics(profileId).at(-1);
+    if (!latest) return true;
+    return daysBetween(latest.day, dayKey(new Date(this.now()))) >= 7;
+  }
+
+  /** Guarda la medición de la semana de `day`; sustituye a cualquier otra de esa misma semana. */
   saveMetric(profileId: ProfileId, day: string, weightKg: number, bodyFatPercent: number | null): Promise<void> {
     validateBodyWeight(weightKg);
     validateBodyFat(bodyFatPercent);
+    const week = weekOf(day);
+    const others = this.metrics(profileId).filter((metric) => weekOf(metric.day) !== week);
+    const before = others.filter((metric) => metric.day < day).at(-1);
+    const after = others.find((metric) => metric.day > day);
+    for (const neighbour of [before, after]) {
+      if (neighbour) validateBodyWeightChange(weightKg, neighbour.weightKg, weeksBetween(neighbour.day, day));
+    }
+    const replaced = this.allMetrics(profileId).filter((metric) => weekOf(metric.day) === week && metric.day !== day);
     const id = metricId(profileId, day);
     const now = this.now();
     const existing = this.metricsById.get(id);
@@ -378,8 +442,15 @@ export class SaludStore {
       measuredAt: existing?.measuredAt ?? now,
       updatedAt: now,
     };
+    for (const old of replaced) this.metricsById.delete(old.id);
     this.metricsById.set(id, metric);
-    return this.persist([{ store: "metrics", put: metric }]);
+    return this.persist([...replaced.map((old) => ({ store: "metrics" as const, delete: old.id })), { store: "metrics", put: metric }]);
+  }
+
+  private allMetrics(profileId: ProfileId): BodyMetric[] {
+    return [...this.metricsById.values()]
+      .filter((metric) => metric.profileId === profileId)
+      .sort((a, b) => a.day.localeCompare(b.day));
   }
 
   deleteMetric(profileId: ProfileId, day: string): Promise<void> {

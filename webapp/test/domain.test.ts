@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DIET, TRAINING, weekPlan, workoutByKey } from "../src/domain/catalog";
 import { formatLongDay } from "../src/domain/dates";
-import { buildWeekSchedule } from "../src/domain/schedule";
+import { buildSchedule } from "../src/domain/schedule";
 import { parseDecimal, parseInteger, toKilograms } from "../src/domain/numbers";
 import { dietAlternatives, householdApproximation, householdLabel, suggestedWorkoutKey, targetSummary } from "../src/domain/planning";
 import {
@@ -19,6 +19,7 @@ import {
 import {
   validateBodyFat,
   validateBodyWeight,
+  validateBodyWeightChange,
   validateLiftedWeight,
   validateReps,
   validateSealEquivalent,
@@ -52,9 +53,13 @@ describe("entrada numérica y validación", () => {
     expect(() => validateLiftedWeight(1000.01)).toThrow();
     expect(() => validateReps(100)).not.toThrow();
     expect(() => validateReps(101)).toThrow();
-    expect(() => validateBodyWeight(20)).not.toThrow();
-    expect(() => validateBodyWeight(19.9)).toThrow();
-    expect(() => validateBodyWeight(401)).toThrow();
+    expect(() => validateBodyWeight(70)).not.toThrow();
+    expect(() => validateBodyWeight(90)).not.toThrow();
+    expect(() => validateBodyWeight(69.9)).toThrow();
+    expect(() => validateBodyWeight(90.1)).toThrow();
+    expect(() => validateBodyWeightChange(84, 80, 1)).not.toThrow();
+    expect(() => validateBodyWeightChange(75.9, 80, 1)).toThrow();
+    expect(() => validateBodyWeightChange(88, 80, 2)).not.toThrow();
     expect(() => validateBodyFat(null)).not.toThrow();
     expect(() => validateBodyFat(75.5)).toThrow();
     expect(() => validateSealEquivalent(0)).toThrow();
@@ -179,37 +184,43 @@ describe("planes transcritos", () => {
 describe("semana dinámica", () => {
   const pattern = weekPlan().map((day) => day.workout?.key ?? null);
   const [push, pull, , leg, torso] = pattern as string[];
-  // 26 octubre 2026 es lunes.
+  // 26 octubre 2026 es lunes. La lista son los 2 días anteriores, hoy y los 4 siguientes.
   const day = (date: number) => new Date(2026, 9, date, 10);
   const done = (date: number, workoutKey: string) => ({ sessionId: `s${date}`, workoutKey, date: day(date) });
   const keys = (today: number, completed: ReturnType<typeof done>[]) =>
-    buildWeekSchedule(day(today), pattern, completed).map((item) => item.workoutKey);
+    buildSchedule(day(today), pattern, completed).map((item) => item.workoutKey);
 
-  it("el ciclo por defecto es el del plan, de lunes a domingo", () => {
-    expect(pattern.filter(Boolean)).toHaveLength(4);
-    expect(keys(26, [])).toEqual(pattern);
+  it("hoy va en tercera posición, tras los dos días anteriores", () => {
+    const schedule = buildSchedule(day(28), pattern, []);
+    expect(schedule.map((item) => item.date.getDate())).toEqual([26, 27, 28, 29, 30, 31, 1]);
+    expect(schedule.map((item) => item.status)).toEqual(["past", "past", "today", "planned", "planned", "planned", "planned"]);
   });
 
-  it("sin historial el Día 1 empieza hoy aunque sea miércoles", () => {
+  it("sin historial el Día 1 empieza hoy, sea lunes o miércoles", () => {
+    expect(pattern.filter(Boolean)).toHaveLength(4);
+    expect(keys(26, [])).toEqual([null, null, push, pull, null, leg, torso]);
     expect(keys(28, [])).toEqual([null, null, push, pull, null, leg, torso]);
   });
 
-  it("hacer PIERNA en un día de descanso reorganiza el resto de la semana", () => {
-    const schedule = buildWeekSchedule(day(28), pattern, [done(26, push!), done(27, pull!), done(28, leg!)]);
+  it("hacer LEG en un día de descanso reorganiza los días siguientes", () => {
+    const schedule = buildSchedule(day(28), pattern, [done(26, push!), done(27, pull!), done(28, leg!)]);
     expect(schedule.map((item) => item.status)).toEqual(["done", "done", "done", "planned", "planned", "planned", "planned"]);
     expect(schedule.map((item) => item.workoutKey)).toEqual([push, pull, leg, torso, null, null, push]);
     expect(schedule[2]?.sessionId).toBe("s28");
   });
 
   it("un entrenamiento que no se hizo sigue pendiente y pasa a hoy", () => {
-    expect(keys(29, [done(26, push!)])).toEqual([push, null, null, pull, null, leg, torso]);
+    expect(keys(29, [done(26, push!)])).toEqual([null, null, pull, null, leg, torso, null]);
   });
 
-  it("tras PULL ayer toca el descanso del plan", () => {
-    expect(keys(28, [done(26, push!), done(27, pull!)])).toEqual([push, pull, null, leg, torso, null, null]);
+  it("hoy lleva el siguiente entrenamiento aunque el plan marque descanso", () => {
+    expect(keys(28, [done(26, push!), done(27, pull!)])).toEqual([push, pull, leg, torso, null, null, push]);
+    expect(keys(26, [done(25, torso!)])).toEqual([null, torso, push, pull, null, leg, torso]);
   });
 
-  it("el anclaje usa la sesión más reciente aunque sea de otra semana", () => {
-    expect(keys(26, [done(25, torso!)])).toEqual([null, null, push, pull, null, leg, torso]);
+  it("el entrenamiento EN CURSO pasa a hoy y el resto sigue desde él", () => {
+    const schedule = buildSchedule(day(28), pattern, [done(26, push!), done(27, pull!)], torso!);
+    expect(schedule.map((item) => item.workoutKey)).toEqual([push, pull, torso, null, null, push, pull]);
+    expect(schedule[2]?.status).toBe("today");
   });
 });

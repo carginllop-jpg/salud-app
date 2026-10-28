@@ -163,7 +163,7 @@ export function Progress(props: { profile: Profile }) {
 
 function TodayEntry(props: { store: SaludStore; profile: Profile; unit: WeightUnit; sealKg: number; latest: BodyMetric | undefined }) {
   const today = dayKey(new Date());
-  const existing = props.store.metric(props.profile.id, today);
+  const existing = props.store.metricForWeek(props.profile.id, today);
   const [weight, setWeight] = useState(existing ? editableNumber(fromKilograms(existing.weightKg, props.unit), 2) : "");
   const [fat, setFat] = useState(existing?.bodyFatPercent != null ? editableNumber(existing.bodyFatPercent, 2) : "");
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
@@ -189,7 +189,7 @@ function TodayEntry(props: { store: SaludStore; profile: Profile; unit: WeightUn
 
   return (
     <>
-      <SectionLabel text="Hoy" dot />
+      <SectionLabel text="Esta semana" dot />
       <Card>
         <div class="two-columns">
           <label class="field">
@@ -216,7 +216,7 @@ function TodayEntry(props: { store: SaludStore; profile: Profile; unit: WeightUn
           </label>
         </div>
         <button class="primary-button" onClick={save} data-testid="save-today">
-          Guardar medición de hoy
+          Guardar medición de la semana
         </button>
         {message ? <p class={message.error ? "error-text" : "ok-text"}>{message.text}</p> : null}
         {props.latest ? (
@@ -228,7 +228,7 @@ function TodayEntry(props: { store: SaludStore; profile: Profile; unit: WeightUn
             testId="latest-weight"
           />
         ) : null}
-        <p class="footnote">Peso 20–400 kg · grasa opcional 1–75 %.</p>
+        <p class="footnote">Una medición por semana: si vuelves a guardar, sustituye a la de esta semana. Peso 70–90 kg, máx. ±4 kg por semana · grasa opcional 1–75 %.</p>
       </Card>
     </>
   );

@@ -132,7 +132,7 @@ export function parseBackup(raw: unknown): BackupFile {
       id: string(value.id, "id de métrica"),
       profileId: profile(value.profileId, "perfil de métrica"),
       day,
-      weightKg: number(value.weightKg, "peso corporal", LIMITS.bodyWeightKg.min, LIMITS.bodyWeightKg.max),
+      weightKg: number(value.weightKg, "peso corporal", LIMITS.importedBodyWeightKg.min, LIMITS.importedBodyWeightKg.max),
       bodyFatPercent: nullableNumber(value.bodyFatPercent, "grasa corporal", LIMITS.bodyFatPercent.min, LIMITS.bodyFatPercent.max),
       measuredAt: iso(value.measuredAt, "fecha de métrica"),
       updatedAt: iso(value.updatedAt, "actualización de métrica"),
