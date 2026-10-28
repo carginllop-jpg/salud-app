@@ -128,8 +128,25 @@ function note(seed: TrainingNoteSeed): PlanNote {
 /** Nombres de día en español (el plan original dice LEG). */
 const WORKOUT_RENAMES: Record<string, string> = { LEG: "PIERNA" };
 
-/** Grupos que se muestran sobre cada ejercicio: los de PUSH, PULL y TORSO, que mezclan varios. */
-export const UPPER_BODY_GROUPS: ReadonlySet<MuscleGroup> = new Set(["pecho", "espalda", "hombro", "biceps", "triceps"]);
+/** Correcciones de nombres de ejercicio del plan original. */
+const EXERCISE_RENAMES: Record<string, string> = { "Adductor en máquina": "Aductor en máquina" };
+
+/**
+ * Fotos de cómo se hace cada ejercicio: basta con dejar en src/assets/ejercicios un archivo con la clave
+ * del ejercicio sin el día (p. ej. `press-inclinado-mc.jpg` para `d1.press-inclinado-mc`).
+ * Un mismo archivo sirve para el ejercicio repetido en varios días.
+ */
+const PHOTO_FILES = import.meta.glob<string>("../assets/ejercicios/*.{jpg,jpeg,png,webp}", {
+  eager: true,
+  query: "?url",
+  import: "default",
+});
+
+export function exercisePhoto(exerciseKey: string): string | undefined {
+  const slug = exerciseKey.slice(exerciseKey.indexOf(".") + 1);
+  const file = Object.keys(PHOTO_FILES).find((path) => path.replace(/^.*\//, "").replace(/\.[^.]+$/, "") === slug);
+  return file ? PHOTO_FILES[file] : undefined;
+}
 
 export function buildTrainingPlan(seed: TrainingSeed): TrainingPlan {
   const workouts = [...seed.workouts]
@@ -164,7 +181,7 @@ export function buildTrainingPlan(seed: TrainingSeed): TrainingPlan {
           movementKey: exercise.movementKey,
           workoutKey: workout.key,
           order,
-          name: exercise.name,
+          name: EXERCISE_RENAMES[exercise.name] ?? exercise.name,
           muscleGroup: exercise.muscleGroup as MuscleGroup,
           intensityMethod: (exercise.intensityMethod ?? null) as IntensityMethod | null,
           notes: exercise.notes ?? null,

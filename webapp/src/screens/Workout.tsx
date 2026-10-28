@@ -1,6 +1,6 @@
 import { useState } from "preact/hooks";
-import { INTENSITY_LABELS, MUSCLE_GROUP_LABELS, UPPER_BODY_GROUPS, workoutByKey, type ExerciseTemplate } from "../domain/catalog";
-import { formatLongDay, formatTinyDay } from "../domain/dates";
+import { exercisePhoto, INTENSITY_LABELS, MUSCLE_GROUP_LABELS, workoutByKey, type ExerciseTemplate } from "../domain/catalog";
+import { formatLongDay } from "../domain/dates";
 import { editableNumber, formatNumber, fromKilograms, parseDecimal, parseInteger, round, toKilograms } from "../domain/numbers";
 import { repsLabel } from "../domain/planning";
 import type { Profile, Session, SetEntry, SetLog, WeightUnit } from "../domain/types";
@@ -20,12 +20,6 @@ const EMPTY_ROW: RowText = { weight: "", reps: "" };
 /** Notas del plan que no se muestran porque no aportan al anotar la sesión. */
 const HIDDEN_NOTES = new Set(["Trabajo pesado y analítico."]);
 
-/** Versiones cortas de las notas del plan, para que quepan en una línea. */
-const SHORT_EXERCISE_NOTES: Record<string, string> = {
-  "Realizamos parciales cuando lleguemos al fallo, máxima intensidad.": "Parciales al llegar al fallo, a tope",
-  "Realizamos parciales en estiramiento cuando lleguemos al fallo, máxima intensidad.": "Parciales en estiramiento al fallo, a tope",
-  "RIR 0 (fallo).": "Al fallo (RIR 0)",
-};
 const rowKey = (exerciseKey: string, setNumber: number) => `${exerciseKey}|${setNumber}`;
 
 /**
@@ -47,11 +41,6 @@ function initialTexts(store: SaludStore, session: Session, unit: WeightUnit): Re
     };
   }
   return texts;
-}
-
-function describeSet(set: SetLog, unit: WeightUnit): string {
-  const weight = set.weightKg === null ? "—" : formatNumber(round(fromKilograms(set.weightKg, unit), 2));
-  return `${weight}×${set.reps ?? "—"}`;
 }
 
 /** Convierte los textos de una fila en valores; lanza ValidationError si alguno no es un número. */
@@ -175,45 +164,33 @@ function ExerciseCard(props: {
   const usedAlternative = store.exerciseLog(session.id, exercise.key)?.usedAlternative ?? false;
   const previous = store.previousSets(props.profile.id, exercise.key, usedAlternative, session.id);
   const previousBySet = new Map(previous.map((set) => [set.setNumber, set]));
-  const previousSession = previous[0] ? store.session(previous[0].sessionId) : undefined;
   const existingMax = Math.max(
     0,
     ...[...props.setsByKey.values()].filter((set) => set.exerciseKey === exercise.key).map((set) => set.setNumber),
   );
   const rowCount = Math.max(exercise.targets.length, existingMax);
+  const [showInfo, setShowInfo] = useState(false);
 
   return (
     <Card class="exercise">
       <div class="row-between row-top">
         <div>
-          {UPPER_BODY_GROUPS.has(exercise.muscleGroup) ? (
-            <p class="exercise-group" data-testid="exercise-group">
-              {MUSCLE_GROUP_LABELS[exercise.muscleGroup]}
-            </p>
-          ) : null}
+          <p class="exercise-group" data-testid="exercise-group">
+            {MUSCLE_GROUP_LABELS[exercise.muscleGroup]}
+          </p>
           <h3 class="exercise-name">{exercise.name}</h3>
         </div>
-        {exercise.intensityMethod ? <Tag text={INTENSITY_LABELS[exercise.intensityMethod]} /> : null}
+        <button class="info-button" onClick={() => setShowInfo(true)} aria-label={`Cómo se hace: ${exercise.name}`} data-testid={`info-${props.index}`}>
+          <span aria-hidden="true">i</span>
+        </button>
       </div>
-      {/* La nota de dolor ya la explica la casilla de la alternativa. */}
-      {exercise.notes && !HIDDEN_NOTES.has(exercise.notes) && !(exercise.painAlternative && exercise.notes.toLowerCase().includes(exercise.painAlternative.toLowerCase())) ? (
-        <p class="note one-line">ⓘ {SHORT_EXERCISE_NOTES[exercise.notes] ?? exercise.notes}</p>
-      ) : null}
-      {exercise.painAlternative ? (
-        <label class="switch-row">
-          <input
-            type="checkbox"
-            checked={usedAlternative}
-            onChange={(event) => void store.setUsedAlternative(session.id, exercise.key, event.currentTarget.checked)}
-            data-testid={`alternative-${props.index}`}
-          />
-          <span>Si duele: {exercise.painAlternative}</span>
-        </label>
-      ) : null}
-      {previousSession ? (
-        <p class="previous mono one-line" data-testid={`previous-${props.index}`}>
-          Última vez ({formatTinyDay(new Date(previousSession.date))}): {previous.map((set) => describeSet(set, unit)).join(" · ")}
-        </p>
+      {showInfo ? (
+        <ExerciseInfo
+          exercise={exercise}
+          usedAlternative={usedAlternative}
+          onAlternative={(used) => void store.setUsedAlternative(session.id, exercise.key, used)}
+          onClose={() => setShowInfo(false)}
+        />
       ) : null}
 
       {Array.from({ length: rowCount }, (_, offset) => offset + 1).map((setNumber) => {
@@ -256,5 +233,39 @@ function ExerciseCard(props: {
         );
       })}
     </Card>
+  );
+}
+
+/** Hoja de «i»: foto de cómo se hace, método de intensidad, nota del plan y alternativa si duele. */
+function ExerciseInfo(props: {
+  exercise: ExerciseTemplate;
+  usedAlternative: boolean;
+  onAlternative: (used: boolean) => void;
+  onClose: () => void;
+}) {
+  const { exercise } = props;
+  const photo = exercisePhoto(exercise.key);
+  const note = exercise.notes && !HIDDEN_NOTES.has(exercise.notes) ? exercise.notes : null;
+  return (
+    <div class="sheet-backdrop" role="dialog" aria-modal="true" aria-label={exercise.name} onClick={props.onClose} data-testid="exercise-info">
+      <div class="sheet" onClick={(event) => event.stopPropagation()}>
+        <div>
+          <p class="exercise-group">{MUSCLE_GROUP_LABELS[exercise.muscleGroup]}</p>
+          <h3 class="exercise-name">{exercise.name}</h3>
+        </div>
+        {photo ? <img class="exercise-photo" src={photo} alt={`Cómo se hace: ${exercise.name}`} /> : null}
+        {exercise.intensityMethod ? <p class="strong">{INTENSITY_LABELS[exercise.intensityMethod]}</p> : null}
+        {note ? <p>{note}</p> : null}
+        {exercise.painAlternative ? (
+          <label class="switch-row">
+            <input type="checkbox" checked={props.usedAlternative} onChange={(event) => props.onAlternative(event.currentTarget.checked)} />
+            <span>Si duele: {exercise.painAlternative}</span>
+          </label>
+        ) : null}
+        <button class="secondary-button" onClick={props.onClose}>
+          Cerrar
+        </button>
+      </div>
+    </div>
   );
 }

@@ -498,7 +498,7 @@ select:focus {
   line-height: 1.2;
 }
 
-/* Grupo muscular sobre el nombre del ejercicio (PUSH, PULL y TORSO). */
+/* Grupo muscular sobre el nombre del ejercicio. */
 .exercise-group {
   margin: 0 0 2px;
   font-family: var(--mono);
@@ -508,10 +508,37 @@ select:focus {
   color: var(--muted);
 }
 
-.previous {
-  font-size: 0.74em;
-  padding: 8px 10px;
-  border-radius: 8px;
+/* «i» de la esquina: abre la foto y las notas del ejercicio. */
+.info-button {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin: -6px -8px 0 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+}
+
+.info-button span {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--fg);
+  border-radius: 50%;
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.exercise-photo {
+  width: 100%;
+  max-height: 55svh;
+  object-fit: contain;
+  border-radius: 12px;
   background: var(--fill);
 }
 
