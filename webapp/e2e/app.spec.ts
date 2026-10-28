@@ -300,3 +300,24 @@ test.describe("nube", () => {
     expect(pushed.length).toBeGreaterThan(0);
   });
 });
+
+test("frutas: sandía y melón solo en verano, postre en una columna", async ({ page }) => {
+  // Octubre (reloj de las pruebas): sin sandía ni melón.
+  await page.goto("./");
+  await chooseProfile(page, "cristian");
+  await page.goto("./#/diet");
+  const fruit = page.getByTestId("group-fruitVegetable");
+  await expect(fruit).toContainText("1 kiwi");
+  await expect(fruit).toContainText("Medio plátano");
+  await expect(fruit).not.toContainText("Sandía");
+  const dessert = page.getByTestId("dessert");
+  await expect(dessert).not.toContainText("Sandía");
+  await expect(dessert).not.toContainText("Postre");
+  await expect(dessert.locator(".or")).toHaveText(["+", "o", "o", "o", "+"]);
+
+  // Julio: aparecen en desayuno y en el postre.
+  await page.clock.setFixedTime(new Date(2026, 6, 15, 10));
+  await page.reload();
+  await expect(page.getByTestId("group-fruitVegetable")).toContainText("Sandía o melón · 130 g");
+  await expect(page.getByTestId("dessert")).toContainText("Sandía o melón · 70 g");
+});

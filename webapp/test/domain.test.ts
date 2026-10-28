@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DESSERT_FRUIT_SWAPS, DIET, dessertComponents, TRAINING, weekPlan, workoutByKey } from "../src/domain/catalog";
+import { DESSERT_FRUIT_SWAPS, DIET, dessertComponents, inSeason, seasonalAlternatives, TRAINING, weekPlan, workoutByKey } from "../src/domain/catalog";
 import { formatLongDay } from "../src/domain/dates";
 import { buildSchedule } from "../src/domain/schedule";
 import { parseDecimal, parseInteger, toKilograms } from "../src/domain/numbers";
@@ -250,12 +250,23 @@ describe("añadidos al plan de comida", () => {
   const fruit = (mealIndex: number) =>
     dietAlternatives(DIET.meals[mealIndex]?.categories.find((category) => category.kind === "fruitVegetable")?.alternatives ?? []);
 
-  it("kiwi y plátano son opciones de fruta en desayuno y merienda", () => {
+  it("las frutas del postre también son opciones en desayuno y merienda", () => {
     for (const mealIndex of [0, 2]) {
-      expect(fruit(mealIndex).map((alternative) => alternative.text)).toEqual(
-        expect.arrayContaining(["1 kiwi", "Medio plátano"]),
-      );
+      const texts = fruit(mealIndex).map((alternative) => alternative.text);
+      for (const swap of DESSERT_FRUIT_SWAPS) {
+        expect(texts.some((text) => text.toLowerCase().includes(swap.food.split(" ")[0]!.toLowerCase())), swap.food).toBe(true);
+      }
     }
+  });
+
+  it("sandía y melón solo de junio a septiembre", () => {
+    expect(inSeason("Sandía o melón", new Date(2026, 4, 31))).toBe(false);
+    expect(inSeason("Sandía o melón", new Date(2026, 5, 1))).toBe(true);
+    expect(inSeason("Sandía o melón", new Date(2026, 8, 30))).toBe(true);
+    expect(inSeason("Sandía o melón", new Date(2026, 9, 1))).toBe(false);
+    expect(inSeason("Kiwi", new Date(2026, 9, 1))).toBe(true);
+    const breakfast = DIET.meals[0]!.categories.find((category) => category.kind === "fruitVegetable")!.alternatives;
+    expect(seasonalAlternatives(breakfast, new Date(2026, 9, 28)).length).toBe(breakfast.length - 1);
   });
 
   it("la verdura de hoja verde muestra opciones en comida y cena", () => {
@@ -277,11 +288,9 @@ describe("postre", () => {
   it("los cambios de fruta aportan unos 5 g de hidratos como los 70 g de frutos rojos", () => {
     // Hidratos disponibles (sin fibra) por 100 g, tablas españolas aproximadas.
     const carbsPer100: Record<string, number> = {
-      Fresas: 6,
       Kiwi: 12,
       "Sandía o melón": 7.5,
       "Manzana o pera": 11.5,
-      Piña: 11.5,
       Plátano: 20,
     };
     const target = (70 * 7) / 100;

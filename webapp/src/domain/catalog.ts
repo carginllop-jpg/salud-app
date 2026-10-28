@@ -277,7 +277,7 @@ export const GREEN_VEGETABLE_OPTIONS = "Espinaca, brócoli, judía verde, calaba
 
 /**
  * Añadidos del usuario al plan original (el JSON lo comparte la app nativa y no se toca):
- * kiwi y plátano como fruta alternativa, y opciones de verdura de hoja verde.
+ * kiwi, plátano y sandía o melón (en temporada) como fruta alternativa, y opciones de verdura de hoja verde.
  */
 function withUserAdditions(plan: DietPlan): DietPlan {
   return {
@@ -291,7 +291,12 @@ function withUserAdditions(plan: DietPlan): DietPlan {
         );
         const hasFruit = alternatives.some((alternative) => alternative.some((food) => /manzana|pera/i.test(food.food)));
         if (hasFruit) {
-          alternatives.push([{ food: "Kiwi", quantityText: "1 kiwi" }], [{ food: "Plátano", quantityText: "Medio plátano" }]);
+          // Las mismas frutas que el postre, en ración de desayuno o merienda (≈ media manzana).
+          alternatives.push(
+            [{ food: "Kiwi", quantityText: "1 kiwi" }],
+            [{ food: "Plátano", quantityText: "Medio plátano" }],
+            [{ food: "Sandía o melón", grams: 130 }],
+          );
         }
         return { ...category, alternatives };
       }),
@@ -327,13 +332,24 @@ export interface FruitSwap {
  * fibra ni polifenoles, en los que los frutos rojos son difíciles de igualar.
  */
 export const DESSERT_FRUIT_SWAPS: FruitSwap[] = [
-  { food: "Fresas", grams: 80, portion: "5–6 fresas", note: "la más parecida" },
   { food: "Kiwi", grams: 40, portion: "½ kiwi", note: "buena fibra" },
   { food: "Sandía o melón", grams: 70, portion: "1 tajada fina", note: "menos fibra, sacia menos" },
   { food: "Manzana o pera", grams: 45, portion: "¼ pieza", note: "algo menos de fibra" },
-  { food: "Piña", grams: 45, portion: "1 rodaja fina", note: "poca fibra" },
   { food: "Plátano", grams: 25, portion: "¼ pequeño", note: "la menos equivalente: muy poca cantidad" },
 ];
+
+/** Frutas de temporada: solo se ofrecen en estos meses (0 = enero). Sandía y melón, de junio a septiembre. */
+const SEASONAL_FRUITS: [RegExp, readonly number[]][] = [[/sandía|melón/i, [5, 6, 7, 8]]];
+
+export function inSeason(food: string, date: Date): boolean {
+  const rule = SEASONAL_FRUITS.find(([pattern]) => pattern.test(food));
+  return !rule || rule[1].includes(date.getMonth());
+}
+
+/** Quita las alternativas con fruta fuera de temporada. */
+export function seasonalAlternatives(alternatives: readonly FoodSeed[][], date: Date): FoodSeed[][] {
+  return alternatives.filter((alternative) => alternative.every((food) => inSeason(food.food, date)));
+}
 
 export const FOOD_CATEGORY_LABELS: Record<FoodCategoryKind, string> = {
   fruitVegetable: "Fruta / verdura",
@@ -356,9 +372,7 @@ const FOOD_EMOJI: [RegExp, string][] = [
   [/manzana|pera/i, "🍎"],
   [/kiwi/i, "🥝"],
   [/plátano/i, "🍌"],
-  [/fresa/i, "🍓"],
   [/sandía|melón/i, "🍉"],
-  [/piña/i, "🍍"],
   [/hoja verde|verdura/i, "🥬"],
   [/whey|vegan protein/i, "🥤"],
   [/queso|yogur|kéfir/i, "🥛"],

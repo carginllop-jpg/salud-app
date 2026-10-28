@@ -1,5 +1,15 @@
 import { useState } from "preact/hooks";
-import { DESSERT_FRUIT_SWAPS, DIET, dessertComponents, FOOD_CATEGORY_EMOJI, FOOD_CATEGORY_LABELS, foodEmoji, type DietNoteSeed } from "../domain/catalog";
+import {
+  DESSERT_FRUIT_SWAPS,
+  DIET,
+  dessertComponents,
+  FOOD_CATEGORY_EMOJI,
+  FOOD_CATEGORY_LABELS,
+  foodEmoji,
+  inSeason,
+  seasonalAlternatives,
+  type DietNoteSeed,
+} from "../domain/catalog";
 import { dietAlternatives, householdApproximation, mealKeyForTime, shortHouseholdLabel } from "../domain/planning";
 import { Card, ChipPicker, SectionLabel, Screen } from "../ui/components";
 import { goBack } from "../ui/router";
@@ -44,40 +54,46 @@ function NoteRows(props: { notes: DietNoteSeed[]; emoji?: string }) {
   );
 }
 
-/** Postre del plan, con cambios de fruta equivalentes para los frutos rojos. */
-function DessertCard() {
+/** Separador entre opciones («o») o entre componentes que se suman («+»). */
+function Joiner(props: { text: "o" | "+" }) {
+  return (
+    <div class="or" aria-hidden="true">
+      {props.text}
+    </div>
+  );
+}
+
+function FoodLine(props: { food: string; text: string; detail?: string }) {
+  return (
+    <div class="food-row">
+      <span class="food-emoji" aria-hidden="true">
+        {foodEmoji(props.food)}
+      </span>
+      <div>
+        <div class="food">{props.text}</div>
+        {props.detail ? <p class="footnote one-line">{props.detail}</p> : null}
+      </div>
+    </div>
+  );
+}
+
+/** Postre: kéfir + fruta (frutos rojos o sus cambios equivalentes) + frutos secos, en una sola columna. */
+function DessertCard(props: { date: Date }) {
+  const swaps = DESSERT_FRUIT_SWAPS.filter((swap) => inSeason(swap.food, props.date));
   return (
     <div class="card group-card group-fruitVegetable" data-testid="dessert">
-      {dessertComponents().map((component) => (
+      {dessertComponents().map((component, index) => (
         <div key={component.food}>
-          <div class="food-row">
-            <span class="food-emoji" aria-hidden="true">
-              {foodEmoji(component.food)}
-            </span>
-            <div class="food">
-              {component.food} · {component.grams} g
-            </div>
-          </div>
-          {/frutos rojos/i.test(component.food) ? (
-            <div class="swaps">
-              <p class="footnote one-line">o cambia los frutos rojos por (≈ 5 g hidratos):</p>
-              {DESSERT_FRUIT_SWAPS.map((swap) => (
-                <div class="food-row swap-row" key={swap.food}>
-                  <span class="food-emoji" aria-hidden="true">
-                    {foodEmoji(swap.food)}
-                  </span>
-                  <div>
-                    <div>
-                      {swap.food} · {swap.grams} g
-                    </div>
-                    <p class="footnote one-line">
-                      {swap.portion} · {swap.note}
-                    </p>
-                  </div>
+          {index > 0 ? <Joiner text="+" /> : null}
+          <FoodLine food={component.food} text={`${component.food} · ${component.grams} g`} />
+          {/frutos rojos/i.test(component.food)
+            ? swaps.map((swap) => (
+                <div key={swap.food}>
+                  <Joiner text="o" />
+                  <FoodLine food={swap.food} text={`${swap.food} · ${swap.grams} g`} detail={`${swap.portion} · ${swap.note}`} />
                 </div>
-              ))}
-            </div>
-          ) : null}
+              ))
+            : null}
         </div>
       ))}
     </div>
@@ -91,6 +107,7 @@ export function Diet() {
     return DIET.meals.some((meal) => meal.key === current) ? current : (DIET.meals[0]?.key ?? "");
   });
   const meal = DIET.meals.find((item) => item.key === mealKey);
+  const today = new Date();
   const section = (name: string) => DIET.notes.filter((note) => note.section === name);
   const supplementIntro = section("supplementInfo")[0]?.body;
   const route = { name: "diet" } as const;
@@ -127,68 +144,71 @@ export function Diet() {
       }
     >
       <div class="stack" data-testid="diet-swipe">
-      {meal ? (
-        <>
-          {meal.categories.map((category) => (
-            <section key={category.key} class={`food-group group-${category.kind}`} data-testid={`group-${category.kind}`}>
-              <h2 class="group-title">
-                <span class="group-emoji" aria-hidden="true">
-                  {FOOD_CATEGORY_EMOJI[category.kind]}
-                </span>
-                {FOOD_CATEGORY_LABELS[category.kind]}
-              </h2>
-              <div class="card group-card">
-                {dietAlternatives(category.alternatives).map((alternative) => (
-                  <div key={alternative.index}>
-                    {alternative.index > 0 ? (
-                      <div class="or" aria-hidden="true">
-                        o
+        {meal ? (
+          <>
+            {meal.categories.map((category) => {
+              const alternatives = seasonalAlternatives(category.alternatives, today);
+              return (
+                <section key={category.key} class={`food-group group-${category.kind}`} data-testid={`group-${category.kind}`}>
+                  <h2 class="group-title">
+                    <span class="group-emoji" aria-hidden="true">
+                      {FOOD_CATEGORY_EMOJI[category.kind]}
+                    </span>
+                    {FOOD_CATEGORY_LABELS[category.kind]}
+                  </h2>
+                  <div class="card group-card">
+                    {dietAlternatives(alternatives).map((alternative) => (
+                      <div key={alternative.index}>
+                        {alternative.index > 0 ? (
+                          <div class="or" aria-hidden="true">
+                            o
+                          </div>
+                        ) : null}
+                        <div class="food-row">
+                          <span class="food-emoji" aria-hidden="true">
+                            {foodEmoji(alternatives[alternative.index]?.[0]?.food ?? "")}
+                          </span>
+                          <div>
+                            <div class="food">{alternative.text}</div>
+                            {alternative.details.map((detail) => (
+                              <p class="footnote one-line" key={detail}>
+                                {detail}
+                              </p>
+                            ))}
+                          </div>
+                        </div>
                       </div>
-                    ) : null}
-                    <div class="food-row">
-                      <span class="food-emoji" aria-hidden="true">
-                        {foodEmoji(category.alternatives[alternative.index]?.[0]?.food ?? "")}
-                      </span>
-                      <div>
-                        <div class="food">{alternative.text}</div>
-                        {alternative.details.map((detail) => (
-                          <p class="footnote one-line" key={detail}>
-                            {detail}
-                          </p>
-                        ))}
-                      </div>
-                    </div>
+                    ))}
                   </div>
-                ))}
-              </div>
-            </section>
+                </section>
+              );
+            })}
+          </>
+        ) : null}
+
+        <SectionLabel text="Hidratación y sal" />
+        <NoteRows notes={section("hydration")} />
+
+        <SectionLabel text="Postre" />
+        <DessertCard date={today} />
+
+        <SectionLabel text="Suplementación · plan original" />
+        <NoteRows notes={section("supplement")} emoji="💊" />
+        {supplementIntro ? <p class="footnote one-line">(*) opcional · el resto, por salud</p> : null}
+
+        <SectionLabel text="Pautas añadidas" />
+        <Card>
+          {section("guideline").map((note) => (
+            <p key={note.key}>{note.title}</p>
           ))}
-        </>
-      ) : null}
+          {section("note").map((note) => (
+            <p key={note.key} class="strong">
+              ⚖ {note.title}
+            </p>
+          ))}
+        </Card>
 
-      <SectionLabel text="Hidratación y sal" />
-      <NoteRows notes={section("hydration")} />
-
-      <SectionLabel text="Postre" />
-      <DessertCard />
-
-      <SectionLabel text="Suplementación · plan original" />
-      <NoteRows notes={section("supplement")} emoji="💊" />
-      {supplementIntro ? <p class="footnote one-line">(*) opcional · el resto, por salud</p> : null}
-
-      <SectionLabel text="Pautas añadidas" />
-      <Card>
-        {section("guideline").map((note) => (
-          <p key={note.key}>{note.title}</p>
-        ))}
-        {section("note").map((note) => (
-          <p key={note.key} class="strong">
-            ⚖ {note.title}
-          </p>
-        ))}
-      </Card>
-
-      <p class="footnote one-line">Plan de DIETA.pdf · no es consejo médico</p>
+        <p class="footnote one-line">Plan de DIETA.pdf · no es consejo médico</p>
       </div>
     </Screen>
   );
