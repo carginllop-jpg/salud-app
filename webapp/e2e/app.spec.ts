@@ -149,6 +149,18 @@ test("peso anterior pulsable y máximo +15 %", async ({ page }) => {
   await expect(page.locator(".set-error")).toHaveCount(0);
 });
 
+test("volver atrás desde la «i» cierra la hoja y deja en el entrenamiento", async ({ page }) => {
+  await page.goto("./");
+  await chooseProfile(page, "cristian");
+  await page.getByTestId("tile-training").click();
+  await page.getByTestId("day-1").click();
+  await page.getByTestId("info-0").click();
+  await expect(page.getByTestId("exercise-info")).toBeVisible();
+  await swipe(page, "right");
+  await expect(page.getByTestId("exercise-info")).toHaveCount(0);
+  await expect(page.getByTestId("weight-0-1")).toBeVisible();
+});
+
 test("ACABADO sin series anotadas o con una a medias muestra el motivo", async ({ page }) => {
   await page.goto("./");
   await chooseProfile(page, "cristian");

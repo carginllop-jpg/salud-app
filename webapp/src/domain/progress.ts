@@ -26,12 +26,12 @@ export interface ChartPoint {
 
 export type ProgressPeriod = "4w" | "3m" | "6m" | "1y" | "all";
 
+/** Periodos que se pueden elegir en EVOLUCIÓN; «∞» es todo el historial. */
 export const PERIODS: { id: ProgressPeriod; label: string }[] = [
-  { id: "4w", label: "4 SEM" },
-  { id: "3m", label: "3 MESES" },
-  { id: "6m", label: "6 MESES" },
+  { id: "3m", label: "3 M" },
+  { id: "6m", label: "6 M" },
   { id: "1y", label: "1 AÑO" },
-  { id: "all", label: "HISTÓRICO" },
+  { id: "all", label: "∞" },
 ];
 
 export function periodStart(period: ProgressPeriod, now: Date): Date | null {

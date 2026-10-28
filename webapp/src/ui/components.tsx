@@ -12,6 +12,8 @@ export const EDGE_WIDTH = 28;
 function ignoresSwipe(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false;
   if (target.closest("input, select, textarea")) return true;
+  // Hojas encima de la pantalla (la «i»): gestionan su propio gesto de volver.
+  if (target.closest("[data-own-swipe]")) return true;
   const row = target.closest<HTMLElement>(".chips");
   return row !== null && row.scrollWidth > row.clientWidth + 1;
 }

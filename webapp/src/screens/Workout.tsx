@@ -323,8 +323,28 @@ function ExerciseInfo(props: { exercise: ExerciseTemplate; onClose: () => void }
     ...exerciseTips(exercise.key),
   ];
   const [photoLoaded, setPhotoLoaded] = useState(false);
+  // Deslizar a la derecha (volver) cierra la hoja y deja en el entrenamiento, sin salir a ENTRENE.
+  const [swipeStart, setSwipeStart] = useState<{ x: number; y: number } | null>(null);
+  const endSwipe = (x: number, y: number) => {
+    if (!swipeStart) return;
+    const dx = x - swipeStart.x;
+    const dy = Math.abs(y - swipeStart.y);
+    setSwipeStart(null);
+    if (dx > 70 && dx > dy * 1.5) props.onClose();
+  };
   return (
-    <div class="sheet-backdrop" role="dialog" aria-modal="true" aria-label={exercise.name} onClick={props.onClose} data-testid="exercise-info">
+    <div
+      class="sheet-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label={exercise.name}
+      onClick={props.onClose}
+      onPointerDown={(event) => setSwipeStart({ x: event.clientX, y: event.clientY })}
+      onPointerUp={(event) => endSwipe(event.clientX, event.clientY)}
+      onPointerCancel={() => setSwipeStart(null)}
+      data-own-swipe
+      data-testid="exercise-info"
+    >
       <div class="sheet" onClick={(event) => event.stopPropagation()}>
         <div>
           <p class="exercise-group">{MUSCLE_GROUP_LABELS[exercise.muscleGroup]}</p>
