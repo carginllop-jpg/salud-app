@@ -19,7 +19,7 @@ test("ninguna pantalla se desborda horizontalmente y los controles miden al meno
   // Un control pequeño dentro de una etiqueta cuenta con el área táctil de toda la etiqueta.
   const smallTargets = await page.evaluate(() =>
     [...document.querySelectorAll<HTMLElement>("button, input, select, a")]
-      .filter((element) => element.offsetParent !== null)
+      .filter((element) => element.offsetParent !== null && !element.closest(".sr-only"))
       .map((element) => ({ element, target: element.closest("label") ?? element }))
       .filter(({ target }) => target.getBoundingClientRect().height < 43.5)
       .map(({ element }) => `${element.tagName.toLowerCase()} "${element.textContent?.trim() ?? ""}" ${element.className}`),

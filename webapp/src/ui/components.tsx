@@ -1,33 +1,81 @@
 import type { ComponentChildren } from "preact";
+import { useRef } from "preact/hooks";
 import { goBack, type Route } from "./router";
 
+const SWIPE_MIN_DISTANCE = 70;
+
+/** Los gestos que empiezan en campos de texto o en filas que se desplazan a los lados no navegan. */
+function ignoresSwipe(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  if (target.closest("input, select, textarea")) return true;
+  const row = target.closest<HTMLElement>(".chips");
+  return row !== null && row.scrollWidth > row.clientWidth + 1;
+}
+
+/**
+ * Pantalla sin barra superior. Se navega deslizando: a la derecha vuelve atrás (o lo que indique
+ * `onSwipeRight`) y a la izquierda ejecuta `onSwipeLeft`. Para VoiceOver hay botones equivalentes
+ * visualmente ocultos.
+ */
 export function Screen(props: {
   title: string;
   route?: Route;
-  leading?: ComponentChildren;
-  trailing?: ComponentChildren;
-  /** Contenido que se queda fijo bajo la barra superior al hacer scroll. */
+  /** Oculta el título grande cuando la vista ya tiene su propia cabecera. */
+  hideTitle?: boolean;
+  onSwipeRight?: () => void;
+  onSwipeLeft?: () => void;
+  swipeRightLabel?: string;
+  swipeLeftLabel?: string;
+  /** Contenido que se queda fijo arriba al hacer scroll. */
   subheader?: ComponentChildren;
   children: ComponentChildren;
 }) {
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const right = props.onSwipeRight ?? (props.route ? () => goBack(props.route!) : undefined);
+  const left = props.onSwipeLeft;
+
+  const end = (x: number, y: number) => {
+    const origin = start.current;
+    start.current = null;
+    if (!origin) return;
+    const dx = x - origin.x;
+    const dy = y - origin.y;
+    if (Math.abs(dx) < SWIPE_MIN_DISTANCE || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    if (dx > 0) right?.();
+    else left?.();
+  };
+
   return (
-    <div class="screen">
-      <header class="header">
-        <div class="topbar">
-          <div class="topbar-side">
-            {props.leading ??
-              (props.route ? (
-                <button class="link-button" onClick={() => goBack(props.route!)} aria-label="Volver">
-                  ‹ Volver
-                </button>
-              ) : null)}
-          </div>
-          <h1 class="topbar-title">{props.title}</h1>
-          <div class="topbar-side topbar-trailing">{props.trailing}</div>
-        </div>
+    <div
+      class="screen"
+      data-testid="screen"
+      onPointerDown={(event) => {
+        start.current = ignoresSwipe(event.target) ? null : { x: event.clientX, y: event.clientY };
+      }}
+      onPointerUp={(event) => end(event.clientX, event.clientY)}
+      onPointerCancel={() => {
+        start.current = null;
+      }}
+    >
+      <header class={`header${props.subheader ? "" : " header-bare"}`}>
         {props.subheader ? <div class="subheader">{props.subheader}</div> : null}
       </header>
-      <main class="content">{props.children}</main>
+      <nav class="sr-only" aria-label="Navegación">
+        {right ? (
+          <button onClick={right} data-testid="nav-right">
+            {props.swipeRightLabel ?? "Volver"}
+          </button>
+        ) : null}
+        {left ? (
+          <button onClick={left} data-testid="nav-left">
+            {props.swipeLeftLabel ?? "Siguiente"}
+          </button>
+        ) : null}
+      </nav>
+      <main class="content">
+        {props.hideTitle ? null : <h1 class="page-title">{props.title}</h1>}
+        {props.children}
+      </main>
     </div>
   );
 }

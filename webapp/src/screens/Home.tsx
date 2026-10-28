@@ -3,6 +3,7 @@ import { formatWeight } from "../domain/numbers";
 import type { Profile } from "../domain/types";
 import { useStore } from "../ui/context";
 import { SectionLabel, Screen, Tile } from "../ui/components";
+import { navigate } from "../ui/router";
 import { InstallHint } from "./InstallHint";
 
 export function Home(props: { profile: Profile }) {
@@ -15,16 +16,11 @@ export function Home(props: { profile: Profile }) {
   return (
     <Screen
       title={props.profile.name}
-      leading={
-        <button class="link-button" onClick={() => void store.selectProfile(null)} data-testid="switch-profile">
-          Perfiles
-        </button>
-      }
-      trailing={
-        <a class="link-button" href="#/settings" data-testid="open-settings" aria-label="Ajustes">
-          Ajustes
-        </a>
-      }
+      hideTitle
+      onSwipeRight={() => void store.selectProfile(null)}
+      swipeRightLabel="Cambiar de perfil"
+      onSwipeLeft={() => navigate({ name: "settings" })}
+      swipeLeftLabel="Ajustes"
     >
       <div class="home-header">
         <SectionLabel text="Perfil activo" dot />
@@ -56,6 +52,9 @@ export function Home(props: { profile: Profile }) {
           testId="tile-progress"
         />
       </div>
+      <p class="swipe-hint" aria-hidden="true">
+        ← AJUSTES · PERFILES →
+      </p>
     </Screen>
   );
 }

@@ -1,5 +1,16 @@
 import { expect, test, type Page } from "@playwright/test";
 
+/** Desliza horizontalmente sobre la pantalla, lejos de campos de texto. */
+async function swipe(page: Page, direction: "left" | "right") {
+  const [from, to] = direction === "left" ? [330, 50] : [50, 330];
+  const y = 120;
+  await page.mouse.move(from, y);
+  await page.mouse.down();
+  await page.mouse.move((from + to) / 2, y);
+  await page.mouse.move(to, y);
+  await page.mouse.up();
+}
+
 async function chooseProfile(page: Page, id: "cristian" | "carlos") {
   await page.getByTestId(`profile-${id}`).click();
   await expect(page.getByTestId("profile-name")).toHaveText(id.toUpperCase());
@@ -18,6 +29,10 @@ test("registrar una sesión, ver pesos anteriores y conservar todo al recargar",
   await page.goto("./");
   await chooseProfile(page, "cristian");
   await page.getByTestId("tile-training").click();
+  await expect(page.locator('[data-testid^="day-"]')).toHaveCount(4);
+  await expect(page.locator('[data-testid^="rest-"]')).toHaveCount(3);
+  await expect(page.getByTestId("rest-3")).toContainText("DESCANSO");
+  await expect(page.getByTestId("rest-3")).toContainText("12.000 pasos");
   await expect(page.getByTestId("day-1")).toContainText("SUGERIDO");
   await page.getByTestId("day-1").click();
 
@@ -61,7 +76,7 @@ test("peso y grasa por perfil, sin mezclar datos", async ({ page }) => {
   await expect(page.getByTestId("latest-weight")).toContainText("focas");
 
   await page.goto("./");
-  await page.getByTestId("switch-profile").click();
+  await swipe(page, "right");
   await chooseProfile(page, "cristian");
   await page.getByTestId("tile-progress").click();
   await expect(page.getByTestId("metrics-empty")).toBeVisible();
@@ -71,7 +86,7 @@ test("el tema claro u oscuro se elige en Ajustes y se conserva", async ({ page }
   await page.goto("./");
   await chooseProfile(page, "carlos");
   await expect(page.getByTestId("tile-progress")).toContainText("EVOLUCIÓN");
-  await page.getByTestId("open-settings").click();
+  await swipe(page, "left");
   await expect(page.getByTestId("settings-switch-profile")).toHaveCount(0);
   await page.getByTestId("theme-dark").click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
@@ -105,7 +120,8 @@ test("en COMIDA la barra de comidas queda fija y deslizar cambia de comida", asy
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(500);
   await expect(desayuno).toBeInViewport();
 
-  const swipe = async (fromX: number, toX: number) => {
+  // Se desliza sobre el contenido, por debajo de la barra fija de comidas.
+  const swipeMeal = async (fromX: number, toX: number) => {
     await page.evaluate(() => window.scrollTo(0, 0));
     const box = (await page.getByTestId("diet-swipe").boundingBox())!;
     const y = box.y + 120;
@@ -115,12 +131,36 @@ test("en COMIDA la barra de comidas queda fija y deslizar cambia de comida", asy
     await page.mouse.move(toX, y);
     await page.mouse.up();
   };
-  await swipe(320, 60);
+  await swipeMeal(320, 60);
   await expect(page.getByTestId("meal-comida")).toHaveAttribute("aria-checked", "true");
-  await swipe(320, 60);
+  await swipeMeal(320, 60);
   await expect(page.getByTestId("meal-merienda")).toHaveAttribute("aria-checked", "true");
-  await swipe(60, 320);
+  await swipeMeal(60, 320);
   await expect(page.getByTestId("meal-comida")).toHaveAttribute("aria-checked", "true");
+  await swipeMeal(60, 320);
+  await expect(desayuno).toHaveAttribute("aria-checked", "true");
+  // Desde DESAYUNO, deslizar a la derecha vuelve al inicio.
+  await swipeMeal(60, 320);
+  await expect(page.getByTestId("tile-diet")).toBeVisible();
+});
+
+test("sin cabecera: se navega deslizando", async ({ page }) => {
+  await page.goto("./");
+  await chooseProfile(page, "carlos");
+  await expect(page.locator(".topbar")).toHaveCount(0);
+
+  await swipe(page, "left");
+  await expect(page.getByTestId("theme-system")).toBeVisible();
+  await swipe(page, "right");
+  await expect(page.getByTestId("tile-training")).toBeVisible();
+
+  await page.getByTestId("tile-training").click();
+  await expect(page.getByTestId("day-1")).toBeVisible();
+  await swipe(page, "right");
+  await expect(page.getByTestId("tile-training")).toBeVisible();
+
+  await swipe(page, "right");
+  await expect(page.getByTestId("profile-cristian")).toBeVisible();
 });
 
 test("funciona sin conexión después de la primera visita", async ({ page, context }) => {

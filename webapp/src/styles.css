@@ -115,67 +115,56 @@ p {
   padding-bottom: calc(env(safe-area-inset-bottom) + 24px);
 }
 
+/* Toda la pantalla acepta deslizar a los lados; el desplazamiento vertical sigue siendo del navegador. */
+.screen {
+  touch-action: pan-y;
+}
+
+/* Sin barra superior: solo una franja del alto de la barra de estado para que el contenido no pase por debajo. */
 .header {
   position: sticky;
   top: 0;
   z-index: 10;
   padding-top: env(safe-area-inset-top);
   background: var(--bg);
-  border-bottom: 1px solid var(--line);
 }
 
-.topbar {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: 8px;
-  padding: 6px max(16px, env(safe-area-inset-right)) 8px max(16px, env(safe-area-inset-left));
+.header:not(.header-bare) {
+  border-bottom: 1px solid var(--line);
 }
 
 .subheader {
   max-width: 640px;
   margin: 0 auto;
-  padding: 0 max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left));
+  padding: 8px max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left));
 }
 
-/* Zona que se puede deslizar a los lados; el desplazamiento vertical sigue siendo del navegador. */
-.swipe-area {
-  touch-action: pan-y;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+.page-title {
+  margin: 8px 0 0;
+  font-size: 1.7em;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  line-height: 1.1;
 }
 
-.topbar-title {
-  margin: 0;
-  font-size: 1em;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+.swipe-hint {
   text-align: center;
-  white-space: nowrap;
+  font-family: var(--mono);
+  font-size: 0.7em;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
   overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.topbar-side {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-}
-
-.topbar-trailing {
-  justify-content: flex-end;
-}
-
-.link-button {
-  min-height: 44px;
-  padding: 0 4px;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
   border: 0;
-  background: none;
-  color: var(--accent);
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
 }
 
 .content {
@@ -530,6 +519,26 @@ select:focus {
 
 .row-top {
   align-items: flex-start;
+}
+
+.activity {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.72em;
+  color: var(--muted);
+}
+
+.rest-card {
+  background: var(--fill);
+  border-style: dashed;
+}
+
+.rest-title {
+  font-size: 1.2em;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--muted);
 }
 
 .finish-button {

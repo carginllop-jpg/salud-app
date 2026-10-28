@@ -1,7 +1,8 @@
-import { useRef, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
 import { DIET, FOOD_CATEGORY_LABELS, type DietNoteSeed } from "../domain/catalog";
 import { dietAlternatives, householdApproximation, householdLabel } from "../domain/planning";
 import { Card, ChipPicker, SectionLabel, Screen } from "../ui/components";
+import { goBack } from "../ui/router";
 
 function NoteRows(props: { notes: DietNoteSeed[] }) {
   return (
@@ -39,7 +40,8 @@ export function Diet() {
   const meal = DIET.meals.find((item) => item.key === mealKey);
   const section = (name: string) => DIET.notes.filter((note) => note.section === name);
   const supplementIntro = section("supplementInfo")[0]?.body;
-  const swipeStart = useRef<{ x: number; y: number } | null>(null);
+  const route = { name: "diet" } as const;
+  const index = DIET.meals.findIndex((item) => item.key === mealKey);
 
   const selectMeal = (key: string) => {
     if (key === mealKey) return;
@@ -47,23 +49,20 @@ export function Diet() {
     window.scrollTo(0, 0);
   };
 
-  /** Deslizar a la izquierda pasa a la comida siguiente; a la derecha, a la anterior. */
-  const endSwipe = (x: number, y: number) => {
-    const start = swipeStart.current;
-    swipeStart.current = null;
-    if (!start) return;
-    const dx = x - start.x;
-    const dy = y - start.y;
-    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-    const index = DIET.meals.findIndex((item) => item.key === mealKey);
-    const next = DIET.meals[index + (dx < 0 ? 1 : -1)];
-    if (next) selectMeal(next.key);
-  };
+  // Deslizar a la izquierda pasa a la comida siguiente; a la derecha, a la anterior.
+  // Desde la primera comida, deslizar a la derecha vuelve atrás como en el resto de vistas.
+  const next = DIET.meals[index + 1];
+  const previous = DIET.meals[index - 1];
 
   return (
     <Screen
       title="COMIDA"
-      route={{ name: "diet" }}
+      hideTitle
+      route={route}
+      onSwipeLeft={next ? () => selectMeal(next.key) : undefined}
+      swipeLeftLabel="Comida siguiente"
+      onSwipeRight={previous ? () => selectMeal(previous.key) : () => goBack(route)}
+      swipeRightLabel={previous ? "Comida anterior" : "Volver"}
       subheader={
         <ChipPicker
           label="Comida del día"
@@ -74,17 +73,7 @@ export function Diet() {
         />
       }
     >
-      <div
-        class="swipe-area"
-        data-testid="diet-swipe"
-        onPointerDown={(event) => {
-          swipeStart.current = { x: event.clientX, y: event.clientY };
-        }}
-        onPointerUp={(event) => endSwipe(event.clientX, event.clientY)}
-        onPointerCancel={() => {
-          swipeStart.current = null;
-        }}
-      >
+      <div class="stack" data-testid="diet-swipe">
       {meal ? (
         <>
           {meal.categories.map((category, categoryIndex) => (

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DIET, TRAINING, workoutByKey } from "../src/domain/catalog";
+import { DIET, TRAINING, weekPlan, workoutByKey } from "../src/domain/catalog";
 import { formatLongDay } from "../src/domain/dates";
 import { parseDecimal, parseInteger, toKilograms } from "../src/domain/numbers";
 import { dietAlternatives, householdApproximation, householdLabel, suggestedWorkoutKey, targetSummary } from "../src/domain/planning";
@@ -125,6 +125,22 @@ describe("recomendación circular", () => {
 });
 
 describe("planes transcritos", () => {
+  it("semana completa del PDF: 4 días de entrenamiento y 3 de descanso", () => {
+    const week = weekPlan();
+    expect(week.map((day) => `${day.name}:${day.workout?.name ?? "descanso"}`)).toEqual([
+      "Lunes:PUSH",
+      "Martes:PULL",
+      "Miércoles:descanso",
+      "Jueves:LEG",
+      "Viernes:TORSO",
+      "Sábado:descanso",
+      "Domingo:descanso",
+    ]);
+    expect(week.map((day) => day.weekday)).toEqual([1, 2, 3, 4, 5, 6, 0]);
+    expect(week[2]?.activity).toEqual(["NEAT 12.000 pasos"]);
+    expect(week[0]?.activity).toEqual(["NEAT 10.000 pasos", "Cardio LISS (100–120 ppm) · 15 min tras comer"]);
+  });
+
   it("cuatro días con 8, 7, 8 y 8 ejercicios", () => {
     expect(TRAINING.workouts.map((workout) => workout.name)).toEqual(["PUSH", "PULL", "LEG", "TORSO"]);
     expect(TRAINING.workouts.map((workout) => workout.exercises.length)).toEqual([8, 7, 8, 8]);

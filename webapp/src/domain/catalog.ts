@@ -183,6 +183,45 @@ const exercisesByKey = new Map<string, ExerciseTemplate>(
   TRAINING.workouts.flatMap((workout) => workout.exercises.map((exercise) => [exercise.key, exercise] as const)),
 );
 
+export interface WeekDay {
+  key: string;
+  /** "Lunes"... */
+  name: string;
+  /** 0 = domingo, como `Date.getDay()`. */
+  weekday: number;
+  workout: WorkoutTemplate | null;
+  /** Actividad del plan para ese tipo de día (NEAT y cardio). */
+  activity: string[];
+}
+
+function activityValue(plan: TrainingPlan, key: string): string | null {
+  return plan.activity.find((item) => item.key === key)?.value ?? null;
+}
+
+/** Semana completa según la distribución del PDF: días de entrenamiento y de descanso. */
+export function weekPlan(plan: TrainingPlan = TRAINING): WeekDay[] {
+  const trainingSteps = activityValue(plan, "activity.neat-entrenamiento");
+  const restSteps = activityValue(plan, "activity.neat-descanso");
+  const cardio = plan.activity.find((item) => item.key === "activity.cardio-liss");
+  return plan.weeklySchedule.map((day, index) => {
+    const match = /Día\s+(\d+)/.exec(day.value ?? "");
+    const workout = match ? (plan.workouts.find((w) => w.dayIndex === Number(match[1])) ?? null) : null;
+    const activity = workout
+      ? [
+          trainingSteps ? `NEAT ${trainingSteps}` : null,
+          cardio?.value ? `${cardio.title} · ${cardio.value.replace(/\s+en día de entrenamiento$/, "")} tras comer` : null,
+        ]
+      : [restSteps ? `NEAT ${restSteps}` : null];
+    return {
+      key: day.key,
+      name: day.title,
+      weekday: (index + 1) % 7,
+      workout,
+      activity: activity.filter((item): item is string => item !== null),
+    };
+  });
+}
+
 export function workoutByKey(key: string): WorkoutTemplate | undefined {
   return TRAINING.workouts.find((workout) => workout.key === key);
 }
