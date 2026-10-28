@@ -245,3 +245,22 @@ describe("comida según la hora", () => {
     ]);
   });
 });
+
+describe("añadidos al plan de comida", () => {
+  const fruit = (mealIndex: number) =>
+    dietAlternatives(DIET.meals[mealIndex]?.categories.find((category) => category.kind === "fruitVegetable")?.alternatives ?? []);
+
+  it("kiwi y plátano son opciones de fruta en desayuno y merienda", () => {
+    for (const mealIndex of [0, 2]) {
+      expect(fruit(mealIndex).map((alternative) => alternative.text)).toEqual(
+        expect.arrayContaining(["1 kiwi", "Medio plátano"]),
+      );
+    }
+  });
+
+  it("la verdura de hoja verde muestra opciones en comida y cena", () => {
+    for (const mealIndex of [1, 3]) {
+      expect(fruit(mealIndex)[0]?.details).toEqual(["Acelga, espinaca, brócoli, judía verde, calabacín…"]);
+    }
+  });
+});

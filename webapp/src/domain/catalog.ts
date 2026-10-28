@@ -272,7 +272,34 @@ export interface DietPlan {
   notes: DietNoteSeed[];
 }
 
-export const DIET: DietPlan = dietJson as DietPlan;
+/** Verduras de hoja verde y similares que se muestran como opciones debajo. */
+export const GREEN_VEGETABLE_OPTIONS = "Acelga, espinaca, brócoli, judía verde, calabacín…";
+
+/**
+ * Añadidos del usuario al plan original (el JSON lo comparte la app nativa y no se toca):
+ * kiwi y plátano como fruta alternativa, y opciones de verdura de hoja verde.
+ */
+function withUserAdditions(plan: DietPlan): DietPlan {
+  return {
+    ...plan,
+    meals: plan.meals.map((meal) => ({
+      ...meal,
+      categories: meal.categories.map((category) => {
+        if (category.kind !== "fruitVegetable") return category;
+        const alternatives = category.alternatives.map((alternative) =>
+          alternative.map((food) => (/hoja verde/i.test(food.food) ? { ...food, note: GREEN_VEGETABLE_OPTIONS } : food)),
+        );
+        const hasFruit = alternatives.some((alternative) => alternative.some((food) => /manzana|pera/i.test(food.food)));
+        if (hasFruit) {
+          alternatives.push([{ food: "Kiwi", quantityText: "1 kiwi" }], [{ food: "Plátano", quantityText: "Medio plátano" }]);
+        }
+        return { ...category, alternatives };
+      }),
+    })),
+  };
+}
+
+export const DIET: DietPlan = withUserAdditions(dietJson as DietPlan);
 
 export const FOOD_CATEGORY_LABELS: Record<FoodCategoryKind, string> = {
   fruitVegetable: "Fruta / verdura",
@@ -293,6 +320,8 @@ const FOOD_EMOJI: [RegExp, string][] = [
   [/huevo/i, "🥚"],
   [/frutos rojos/i, "🫐"],
   [/manzana|pera/i, "🍎"],
+  [/kiwi/i, "🥝"],
+  [/plátano/i, "🍌"],
   [/hoja verde|verdura/i, "🥬"],
   [/whey|vegan protein/i, "🥤"],
   [/queso|yogur|kéfir/i, "🥛"],
