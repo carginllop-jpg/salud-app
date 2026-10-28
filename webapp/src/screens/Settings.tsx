@@ -7,6 +7,7 @@ import { useStore } from "../ui/context";
 import { Card, ChipPicker, SectionLabel, Screen } from "../ui/components";
 import { isStandalone, isStoragePersisted } from "../platform";
 import { APP_VERSION } from "../version";
+import { CloudSection } from "./CloudSection";
 
 async function shareOrDownload(fileName: string, contents: string): Promise<void> {
   const file = new File([contents], fileName, { type: "application/json" });
@@ -119,11 +120,13 @@ export function Settings() {
       </Card>
       <p class="footnote">Depende de especie, sexo y edad: es un dato lúdico.</p>
 
+      <CloudSection />
+
       <SectionLabel text="Copia de seguridad" dot />
       <Card>
         <p>
-          Tus datos viven solo en este iPhone. Exporta una copia de vez en cuando a Archivos o iCloud Drive para
-          no perderlos si borras la app o cambias de móvil.
+          Tus datos se guardan en este iPhone. Además de la nube, puedes exportar una copia a Archivos o iCloud
+          Drive.
         </p>
         <button class="primary-button" onClick={() => void exportBackup()} data-testid="export-backup">
           Exportar copia

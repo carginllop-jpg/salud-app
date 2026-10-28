@@ -7,6 +7,7 @@ export interface CallOptions {
   token?: string;
   ip?: string;
   contentType?: string;
+  origin?: string;
 }
 
 let ipCounter = 0;
@@ -21,6 +22,7 @@ export async function call(method: string, path: string, options: CallOptions = 
   const headers = new Headers();
   headers.set("cf-connecting-ip", options.ip ?? freshIp());
   if (options.token) headers.set("authorization", `Bearer ${options.token}`);
+  if (options.origin) headers.set("origin", options.origin);
   let body: string | undefined;
   if (options.rawBody !== undefined) {
     body = options.rawBody;

@@ -24,8 +24,8 @@ import {
   validateRIR,
   validateSealEquivalent,
 } from "../domain/validation";
-import { openDatabase, readAll, writeAll, type Write } from "./db";
-import { parseBackup, type BackupFile } from "./backup";
+import { openDatabase, readAll, writeAll, type DataStoreName, type Write } from "./db";
+import { parseBackup, parseExerciseLog, parseMetric, parseSession, parseSet, type BackupFile } from "./backup";
 
 export const DEFAULT_SEAL_EQUIVALENT_KG = 100;
 
@@ -82,6 +82,7 @@ export interface StoreOptions {
  */
 export class SaludStore {
   private readonly listeners = new Set<() => void>();
+  private readonly writeListeners = new Set<(writes: readonly Write[]) => void>();
   private pending: Promise<void> = Promise.resolve();
   saveError: string | null = null;
 
@@ -131,9 +132,16 @@ export class SaludStore {
     for (const listener of this.listeners) listener();
   }
 
+  /** Avisa de cada cambio hecho en este dispositivo (no de los que llegan de la nube). */
+  onLocalWrite(listener: (writes: readonly Write[]) => void): () => void {
+    this.writeListeners.add(listener);
+    return () => this.writeListeners.delete(listener);
+  }
+
   /** Las escrituras se encadenan para que lleguen a disco en el mismo orden en que se hicieron. */
-  private persist(writes: Write[]): Promise<void> {
+  private persist(writes: Write[], local = true): Promise<void> {
     this.notify();
+    if (local) for (const listener of this.writeListeners) listener(writes);
     this.pending = this.pending
       .then(() => writeAll(this.db, writes))
       .then(
@@ -457,6 +465,64 @@ export class SaludStore {
     const id = metricId(profileId, day);
     this.metricsById.delete(id);
     return this.persist([{ store: "metrics", delete: id }]);
+  }
+
+  // ---- Nube ----
+
+  private map(store: DataStoreName): Map<string, { id: string; updatedAt: string }> {
+    if (store === "sessions") return this.sessions;
+    if (store === "exerciseLogs") return this.exerciseLogs;
+    if (store === "sets") return this.sets;
+    return this.metricsById;
+  }
+
+  /** Estado guardado de la copia en la nube, o `undefined` si nunca se activó. */
+  async loadSyncState(): Promise<unknown> {
+    return (await readAll<{ id: string }>(this.db, "sync")).find((record) => record.id === "state");
+  }
+
+  saveSyncState(state: { id: "state" }): Promise<void> {
+    return writeAll(this.db, [{ store: "sync", put: state }]);
+  }
+
+  /** Registro local tal cual, para enviarlo a la nube. */
+  record(store: DataStoreName, id: string): { id: string; updatedAt: string } | undefined {
+    return this.map(store).get(id);
+  }
+
+  /** Todos los ids locales, para la primera subida a la nube. */
+  recordIds(store: DataStoreName): string[] {
+    return [...this.map(store).keys()];
+  }
+
+  /**
+   * Aplica cambios recibidos de la nube. Un registro solo sustituye al local si es más reciente;
+   * `null` lo borra. Estas escrituras no se vuelven a enviar a la nube.
+   */
+  applyRemote(changes: readonly { store: DataStoreName; id: string; record: unknown }[]): Promise<void> {
+    const parsers: Record<DataStoreName, (raw: unknown) => { id: string; updatedAt: string }> = {
+      sessions: parseSession,
+      exerciseLogs: parseExerciseLog,
+      sets: parseSet,
+      metrics: parseMetric,
+    };
+    const writes: Write[] = [];
+    for (const change of changes) {
+      const map = this.map(change.store);
+      if (change.record === null) {
+        if (!map.has(change.id)) continue;
+        map.delete(change.id);
+        writes.push({ store: change.store, delete: change.id });
+        continue;
+      }
+      const record = parsers[change.store](change.record);
+      if (record.id !== change.id) continue;
+      const existing = map.get(record.id);
+      if (existing && existing.updatedAt >= record.updatedAt) continue;
+      map.set(record.id, record);
+      writes.push({ store: change.store, put: record });
+    }
+    return writes.length > 0 ? this.persist(writes, false) : Promise.resolve();
   }
 
   // ---- Progreso ----

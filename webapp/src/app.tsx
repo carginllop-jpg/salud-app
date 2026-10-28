@@ -2,6 +2,7 @@ import { useEffect } from "preact/hooks";
 import { PROFILES } from "./domain/catalog";
 import { applyTheme } from "./theme";
 import type { SaludStore } from "./data/store";
+import type { CloudSync } from "./data/sync";
 import { Diet } from "./screens/Diet";
 import { History } from "./screens/History";
 import { Home } from "./screens/Home";
@@ -11,7 +12,7 @@ import { Progress } from "./screens/Progress";
 import { Settings } from "./screens/Settings";
 import { TrainingList } from "./screens/TrainingList";
 import { Workout } from "./screens/Workout";
-import { StoreContext, useStore } from "./ui/context";
+import { CloudContext, StoreContext, useStore } from "./ui/context";
 import { useRoute } from "./ui/router";
 import { useUpdateAvailable, applyUpdate } from "./updates";
 
@@ -65,12 +66,14 @@ function Banners() {
   );
 }
 
-export function App(props: { store: SaludStore }) {
+export function App(props: { store: SaludStore; cloud?: CloudSync | null }) {
   return (
     <StoreContext.Provider value={props.store}>
-      <ThemeSync />
-      <Banners />
-      <Routes />
+      <CloudContext.Provider value={props.cloud ?? null}>
+        <ThemeSync />
+        <Banners />
+        <Routes />
+      </CloudContext.Provider>
     </StoreContext.Provider>
   );
 }

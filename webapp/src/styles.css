@@ -964,3 +964,15 @@ select:focus {
 .home-tiles .tile-icon {
   font-size: 1.8em;
 }
+
+.recovery-key {
+  display: block;
+  padding: 10px 12px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  font-family: var(--mono);
+  font-size: 0.85em;
+  word-break: break-all;
+  user-select: all;
+  -webkit-user-select: all;
+}

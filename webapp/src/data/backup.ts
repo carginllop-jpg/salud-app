@@ -74,70 +74,75 @@ function bool(value: unknown, what: string): boolean {
   return value;
 }
 
+export function parseSession(item: unknown): Session {
+  const value = object(item, "sesión");
+  const status = value.status;
+  if (status !== "inProgress" && status !== "completed") fail("estado de sesión");
+  return {
+    id: string(value.id, "id de sesión"),
+    profileId: profile(value.profileId, "perfil de sesión"),
+    workoutKey: string(value.workoutKey, "día de entrenamiento"),
+    date: iso(value.date, "fecha de sesión"),
+    status,
+    startedAt: iso(value.startedAt, "inicio de sesión"),
+    finishedAt: nullableIso(value.finishedAt, "fin de sesión"),
+    createdAt: iso(value.createdAt, "creación de sesión"),
+    updatedAt: iso(value.updatedAt, "actualización de sesión"),
+  };
+}
+
+export function parseExerciseLog(item: unknown): ExerciseLog {
+  const value = object(item, "registro de ejercicio");
+  return {
+    id: string(value.id, "id de registro"),
+    sessionId: string(value.sessionId, "sesión del registro"),
+    profileId: profile(value.profileId, "perfil del registro"),
+    exerciseKey: string(value.exerciseKey, "ejercicio"),
+    usedAlternative: bool(value.usedAlternative, "alternativa"),
+    updatedAt: iso(value.updatedAt, "actualización de registro"),
+  };
+}
+
+export function parseSet(item: unknown): SetLog {
+  const value = object(item, "serie");
+  return {
+    id: string(value.id, "id de serie"),
+    sessionId: string(value.sessionId, "sesión de la serie"),
+    profileId: profile(value.profileId, "perfil de la serie"),
+    exerciseKey: string(value.exerciseKey, "ejercicio de la serie"),
+    setNumber: number(value.setNumber, "número de serie", 1, 30, true),
+    weightKg: nullableNumber(value.weightKg, "peso", LIMITS.liftedWeightKg.min, LIMITS.liftedWeightKg.max),
+    reps: nullableNumber(value.reps, "repeticiones", LIMITS.reps.min, LIMITS.reps.max, true),
+    rir: nullableNumber(value.rir, "RIR", LIMITS.rir.min, LIMITS.rir.max, true),
+    completed: bool(value.completed, "serie completada"),
+    updatedAt: iso(value.updatedAt, "actualización de serie"),
+  };
+}
+
+export function parseMetric(item: unknown): BodyMetric {
+  const value = object(item, "métrica");
+  const day = string(value.day, "día de métrica");
+  if (!DAY.test(day)) fail("día de métrica");
+  return {
+    id: string(value.id, "id de métrica"),
+    profileId: profile(value.profileId, "perfil de métrica"),
+    day,
+    weightKg: number(value.weightKg, "peso corporal", LIMITS.importedBodyWeightKg.min, LIMITS.importedBodyWeightKg.max),
+    bodyFatPercent: nullableNumber(value.bodyFatPercent, "grasa corporal", LIMITS.bodyFatPercent.min, LIMITS.bodyFatPercent.max),
+    measuredAt: iso(value.measuredAt, "fecha de métrica"),
+    updatedAt: iso(value.updatedAt, "actualización de métrica"),
+  };
+}
+
 /** Valida estrictamente una copia antes de mezclarla con los datos del dispositivo. */
 export function parseBackup(raw: unknown): BackupFile {
   const root = object(raw, "formato");
   if (root.format !== "salud-backup" || root.version !== 1) fail("formato o versión");
 
-  const sessions = array(root.sessions, "sesiones").map((item): Session => {
-    const value = object(item, "sesión");
-    const status = value.status;
-    if (status !== "inProgress" && status !== "completed") fail("estado de sesión");
-    return {
-      id: string(value.id, "id de sesión"),
-      profileId: profile(value.profileId, "perfil de sesión"),
-      workoutKey: string(value.workoutKey, "día de entrenamiento"),
-      date: iso(value.date, "fecha de sesión"),
-      status,
-      startedAt: iso(value.startedAt, "inicio de sesión"),
-      finishedAt: nullableIso(value.finishedAt, "fin de sesión"),
-      createdAt: iso(value.createdAt, "creación de sesión"),
-      updatedAt: iso(value.updatedAt, "actualización de sesión"),
-    };
-  });
-
-  const exerciseLogs = array(root.exerciseLogs, "registros de ejercicio").map((item): ExerciseLog => {
-    const value = object(item, "registro de ejercicio");
-    return {
-      id: string(value.id, "id de registro"),
-      sessionId: string(value.sessionId, "sesión del registro"),
-      profileId: profile(value.profileId, "perfil del registro"),
-      exerciseKey: string(value.exerciseKey, "ejercicio"),
-      usedAlternative: bool(value.usedAlternative, "alternativa"),
-      updatedAt: iso(value.updatedAt, "actualización de registro"),
-    };
-  });
-
-  const sets = array(root.sets, "series").map((item): SetLog => {
-    const value = object(item, "serie");
-    return {
-      id: string(value.id, "id de serie"),
-      sessionId: string(value.sessionId, "sesión de la serie"),
-      profileId: profile(value.profileId, "perfil de la serie"),
-      exerciseKey: string(value.exerciseKey, "ejercicio de la serie"),
-      setNumber: number(value.setNumber, "número de serie", 1, 30, true),
-      weightKg: nullableNumber(value.weightKg, "peso", LIMITS.liftedWeightKg.min, LIMITS.liftedWeightKg.max),
-      reps: nullableNumber(value.reps, "repeticiones", LIMITS.reps.min, LIMITS.reps.max, true),
-      rir: nullableNumber(value.rir, "RIR", LIMITS.rir.min, LIMITS.rir.max, true),
-      completed: bool(value.completed, "serie completada"),
-      updatedAt: iso(value.updatedAt, "actualización de serie"),
-    };
-  });
-
-  const metrics = array(root.metrics, "métricas").map((item): BodyMetric => {
-    const value = object(item, "métrica");
-    const day = string(value.day, "día de métrica");
-    if (!DAY.test(day)) fail("día de métrica");
-    return {
-      id: string(value.id, "id de métrica"),
-      profileId: profile(value.profileId, "perfil de métrica"),
-      day,
-      weightKg: number(value.weightKg, "peso corporal", LIMITS.importedBodyWeightKg.min, LIMITS.importedBodyWeightKg.max),
-      bodyFatPercent: nullableNumber(value.bodyFatPercent, "grasa corporal", LIMITS.bodyFatPercent.min, LIMITS.bodyFatPercent.max),
-      measuredAt: iso(value.measuredAt, "fecha de métrica"),
-      updatedAt: iso(value.updatedAt, "actualización de métrica"),
-    };
-  });
+  const sessions = array(root.sessions, "sesiones").map(parseSession);
+  const exerciseLogs = array(root.exerciseLogs, "registros de ejercicio").map(parseExerciseLog);
+  const sets = array(root.sets, "series").map(parseSet);
+  const metrics = array(root.metrics, "métricas").map(parseMetric);
 
   const settingsValue = object(root.settings, "ajustes");
   const unit = settingsValue.weightUnit;
@@ -145,7 +150,12 @@ export function parseBackup(raw: unknown): BackupFile {
   const settings: Settings = {
     id: "app",
     selectedProfileId: settingsValue.selectedProfileId === null ? null : profile(settingsValue.selectedProfileId, "perfil seleccionado"),
-    sealEquivalentKg: number(settingsValue.sealEquivalentKg, "equivalencia de foca", LIMITS.sealEquivalentKg.min, LIMITS.sealEquivalentKg.max),
+    sealEquivalentKg: number(
+      settingsValue.sealEquivalentKg,
+      "equivalencia de foca",
+      LIMITS.sealEquivalentKg.min,
+      LIMITS.sealEquivalentKg.max,
+    ),
     weightUnit: unit,
     // Las copias anteriores al selector de tema no lo incluyen.
     theme: settingsValue.theme === "light" || settingsValue.theme === "dark" ? settingsValue.theme : "system",

@@ -1,0 +1,191 @@
+import { IDBFactory } from "fake-indexeddb";
+import { describe, expect, it } from "vitest";
+import { SaludStore } from "../src/data/store";
+import { CloudSync } from "../src/data/sync";
+
+/** Imita el protocolo del Worker: grupos, revisiones con control optimista y cursor. */
+class FakeServer {
+  online = true;
+  private readonly groups = new Map<string, { cursor: number; records: Map<string, Stored> }>();
+  private readonly tokens = new Map<string, string>();
+
+  fetch = async (input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> => {
+    if (!this.online) throw new TypeError("Failed to fetch");
+    const url = new URL(String(input));
+    const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+    if (url.pathname === "/v1/groups") {
+      const token = randomToken();
+      this.tokens.set(token, crypto.randomUUID());
+      return json({ groupId: "g", deviceId: "d", token }, 201);
+    }
+    const token = /^Bearer (.+)$/.exec(new Headers(init.headers).get("authorization") ?? "")?.[1];
+    const groupId = token ? this.tokens.get(token) : undefined;
+    if (!groupId) return json({ error: { code: "unauthorized" } }, 401);
+    const group = this.groups.get(groupId) ?? { cursor: 0, records: new Map() };
+    this.groups.set(groupId, group);
+
+    if (url.pathname === "/v1/sync/pull") {
+      const cursor = Number(url.searchParams.get("cursor") ?? 0);
+      const limit = Number(url.searchParams.get("limit") ?? 200);
+      const changes = [...group.records.entries()]
+        .filter(([, record]) => record.cursor > cursor)
+        .sort((a, b) => a[1].cursor - b[1].cursor);
+      const page = changes.slice(0, limit);
+      return json({
+        changes: page.map(([id, record]) => ({ entity: "webRecord", id, ...record })),
+        nextCursor: page.at(-1)?.[1].cursor ?? cursor,
+        hasMore: changes.length > limit,
+      });
+    }
+    const { mutations } = JSON.parse(String(init.body)) as { mutations: Mutation[] };
+    const results = mutations.map((mutation) => {
+      const current = group.records.get(mutation.id);
+      if (current && current.revision !== mutation.baseRevision) {
+        return { status: "conflict", server: current };
+      }
+      group.cursor += 1;
+      const stored = { revision: (current?.revision ?? 0) + 1, cursor: group.cursor, deleted: mutation.deleted, payload: mutation.payload };
+      group.records.set(mutation.id, stored);
+      return { status: "applied", revision: stored.revision, cursor: stored.cursor };
+    });
+    return json({ results });
+  };
+}
+
+interface Stored {
+  revision: number;
+  cursor: number;
+  deleted: boolean;
+  payload: unknown;
+}
+
+interface Mutation {
+  id: string;
+  baseRevision: number | null;
+  deleted: boolean;
+  payload: unknown;
+}
+
+function randomToken(): string {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+  return Array.from({ length: 43 }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join("");
+}
+
+class Clock {
+  time = new Date("2026-10-27T08:00:00Z").getTime();
+  now = () => new Date(this.time);
+  advance(minutes: number) {
+    this.time += minutes * 60_000;
+  }
+}
+
+async function device(server: FakeServer, clock: Clock) {
+  const store = await SaludStore.open({ factory: new IDBFactory(), name: "test", clock: clock.now });
+  const cloud = await CloudSync.open(store, { api: "https://sync.test", fetcher: server.fetch, now: clock.now });
+  return { store, cloud };
+}
+
+describe("copia en la nube", () => {
+  it("activar sube lo existente y otro dispositivo lo recupera con la clave", async () => {
+    const server = new FakeServer();
+    const clock = new Clock();
+    const a = await device(server, clock);
+    await a.store.saveMetric("carlos", "2026-10-27", 85, 18);
+    await a.cloud.activate();
+    expect(a.cloud.status.kind).toBe("ok");
+    expect(a.cloud.pendingCount).toBe(0);
+
+    const b = await device(server, clock);
+    await b.store.saveMetric("cristian", "2026-10-27", 80, null);
+    await b.cloud.recover(a.cloud.recoveryKey!);
+    expect(b.store.metric("carlos", "2026-10-27")?.weightKg).toBe(85);
+
+    await a.cloud.sync();
+    expect(a.store.metric("cristian", "2026-10-27")?.weightKg).toBe(80);
+  });
+
+  it("los cambios y borrados llegan al otro dispositivo", async () => {
+    const server = new FakeServer();
+    const clock = new Clock();
+    const a = await device(server, clock);
+    await a.cloud.activate();
+    const b = await device(server, clock);
+    await b.cloud.recover(a.cloud.recoveryKey!);
+
+    clock.advance(1);
+    await a.store.saveMetric("carlos", "2026-10-27", 85, null);
+    await a.cloud.sync();
+    await b.cloud.sync();
+    expect(b.store.metric("carlos", "2026-10-27")?.weightKg).toBe(85);
+
+    clock.advance(1);
+    await b.store.deleteMetric("carlos", "2026-10-27");
+    await b.cloud.sync();
+    await a.cloud.sync();
+    expect(a.store.metric("carlos", "2026-10-27")).toBeUndefined();
+  });
+
+  it("si el mismo dato cambia en los dos, gana el más reciente", async () => {
+    const server = new FakeServer();
+    const clock = new Clock();
+    const a = await device(server, clock);
+    await a.store.saveMetric("carlos", "2026-10-27", 85, null);
+    await a.cloud.activate();
+    const b = await device(server, clock);
+    await b.cloud.recover(a.cloud.recoveryKey!);
+
+    server.online = false;
+    clock.advance(1);
+    await a.store.saveMetric("carlos", "2026-10-27", 86, null);
+    clock.advance(1);
+    await b.store.saveMetric("carlos", "2026-10-27", 87, null);
+    server.online = true;
+
+    await b.cloud.sync();
+    await a.cloud.sync();
+    await b.cloud.sync();
+    expect(a.store.metric("carlos", "2026-10-27")?.weightKg).toBe(87);
+    expect(b.store.metric("carlos", "2026-10-27")?.weightKg).toBe(87);
+  });
+
+  it("sin conexión guarda lo pendiente y lo sube al volver", async () => {
+    const server = new FakeServer();
+    const clock = new Clock();
+    const a = await device(server, clock);
+    await a.cloud.activate();
+    server.online = false;
+    await a.store.saveMetric("carlos", "2026-10-27", 85, null);
+    await a.cloud.sync();
+    expect(a.cloud.status.kind).toBe("offline");
+    expect(a.cloud.pendingCount).toBe(1);
+
+    server.online = true;
+    await a.cloud.sync();
+    expect(a.cloud.status.kind).toBe("ok");
+    expect(a.cloud.pendingCount).toBe(0);
+  });
+
+  it("el estado de la nube sobrevive a cerrar la app", async () => {
+    const server = new FakeServer();
+    const clock = new Clock();
+    const factory = new IDBFactory();
+    const store = await SaludStore.open({ factory, name: "test", clock: clock.now });
+    const cloud = await CloudSync.open(store, { api: "https://sync.test", fetcher: server.fetch, now: clock.now });
+    await cloud.activate();
+    const key = cloud.recoveryKey;
+    store.close();
+
+    const reopened = await SaludStore.open({ factory, name: "test", clock: clock.now });
+    const again = await CloudSync.open(reopened, { api: "https://sync.test", fetcher: server.fetch, now: clock.now });
+    expect(again.enabled).toBe(true);
+    expect(again.recoveryKey).toBe(key);
+  });
+
+  it("una clave incorrecta no conecta", async () => {
+    const server = new FakeServer();
+    const a = await device(server, new Clock());
+    await expect(a.cloud.recover("corta")).rejects.toThrow("formato");
+    await expect(a.cloud.recover("A".repeat(43))).rejects.toThrow("Clave no válida");
+    expect(a.cloud.enabled).toBe(false);
+  });
+});

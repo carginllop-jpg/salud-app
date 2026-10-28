@@ -122,6 +122,15 @@ Fallo n → espera `min(15 min, 5 s × 2^(n-1)) × aleatorio(0,5…1)`. Si el se
 
 `Local` (sin vínculo o sin red, con los cambios guardados en el dispositivo), `Sincronizando`, `Sincronizado` y `Error de sincronización` (error del servidor). Nunca bloquea la captura de datos.
 
+## App web
+
+La app web (`webapp/`) usa la entidad `webRecord`, con payload `{store, key, data, updatedAt}`, donde `store` es `sessions`, `exerciseLogs`, `sets` o `metrics`. Un borrado se envía con `deleted: true` y `data: null`. El id es un UUID derivado de `store:key` con SHA-256. Los cambios locales esperan en el almacén IndexedDB `sync` hasta que el servicio los confirma. La web sincroniza:
+
+- al abrirse;
+- al volver a primer plano;
+- al recuperar la conexión;
+- 2 s después de cada cambio.
+
 ## Conflictos
 
 El servidor resuelve con su **revisión**, no con la hora del dispositivo. Si dos dispositivos editan el mismo UUID, el primero en llegar crea la revisión N+1 y el segundo recibe `conflict` con ese estado. El cliente aplica el estado del servidor y guarda su versión local como `SyncConflict`, visible en el recuento de Ajustes → Estado técnico.

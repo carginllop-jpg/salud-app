@@ -245,3 +245,39 @@ describe("copias de seguridad", () => {
     expect(store.metrics("carlos")).toHaveLength(1);
   });
 });
+
+describe("actualizaciones de la base de datos", () => {
+  it("pasar de la versión 1 a la 2 conserva los datos", async () => {
+    const factory = new IDBFactory();
+    await new Promise<void>((resolve, reject) => {
+      const request = factory.open("test", 1);
+      request.onupgradeneeded = () => {
+        for (const name of ["sessions", "exerciseLogs", "sets", "metrics", "settings"]) {
+          request.result.createObjectStore(name, { keyPath: "id" });
+        }
+      };
+      request.onsuccess = () => {
+        const db = request.result;
+        const transaction = db.transaction("metrics", "readwrite");
+        transaction.objectStore("metrics").put({
+          id: "carlos:2026-10-27",
+          profileId: "carlos",
+          day: "2026-10-27",
+          weightKg: 85,
+          bodyFatPercent: null,
+          measuredAt: "2026-10-27T08:00:00.000Z",
+          updatedAt: "2026-10-27T08:00:00.000Z",
+        });
+        transaction.oncomplete = () => {
+          db.close();
+          resolve();
+        };
+      };
+      request.onerror = () => reject(request.error);
+    });
+
+    const { store } = await openStore(factory);
+    expect(store.metrics("carlos").map((metric) => metric.weightKg)).toEqual([85]);
+    expect(await store.loadSyncState()).toBeUndefined();
+  });
+});

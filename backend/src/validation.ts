@@ -10,7 +10,7 @@ export const MAX_PAYLOAD_BYTES = 4 * 1024;
 export const MAX_PUSH_BODY_BYTES = 512 * 1024;
 export const DEVICE_NAME_MAX_LENGTH = 60;
 
-export const ENTITY_NAMES = ["workoutSession", "exerciseLog", "setLog", "bodyMetric", "preferences"] as const;
+export const ENTITY_NAMES = ["workoutSession", "exerciseLog", "setLog", "bodyMetric", "preferences", "webRecord"] as const;
 export type EntityName = (typeof ENTITY_NAMES)[number];
 
 type FieldRule = (value: unknown) => boolean;
@@ -39,6 +39,11 @@ const integer =
   (min: number, max: number): FieldRule =>
   (value) =>
     typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;
+const text =
+  (max: number): FieldRule =>
+  (value) =>
+    typeof value === "string" && value.length > 0 && value.length <= max;
+const plainObject: FieldRule = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 const oneOf =
   (...allowed: string[]): FieldRule =>
   (value) =>
@@ -89,6 +94,14 @@ const ENTITY_SCHEMAS: Record<EntityName, Schema> = {
   },
   preferences: {
     sealEquivalentKg: decimal(1, 5000),
+    updatedAt: timestamp,
+  },
+  // La app web guarda cada registro tal cual (la propia app lo valida al recibirlo);
+  // el tamaño total sigue limitado por MAX_PAYLOAD_BYTES.
+  webRecord: {
+    store: oneOf("sessions", "exerciseLogs", "sets", "metrics"),
+    key: text(200),
+    data: nullable(plainObject),
     updatedAt: timestamp,
   },
 };

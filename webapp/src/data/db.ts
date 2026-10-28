@@ -2,9 +2,14 @@
 // de datos: solo `upgrade` puede cambiar su estructura, y nunca debe borrar registros del usuario.
 
 export const DB_NAME = "salud";
-export const DB_VERSION = 1;
+export const DB_VERSION = 2;
 
-export const STORE_NAMES = ["sessions", "exerciseLogs", "sets", "metrics", "settings"] as const;
+/** Almacenes creados en la versión 1. */
+const V1_STORES = ["sessions", "exerciseLogs", "sets", "metrics", "settings"] as const;
+/** Datos del usuario que se copian en la nube. */
+export const DATA_STORES = ["sessions", "exerciseLogs", "sets", "metrics"] as const;
+export type DataStoreName = (typeof DATA_STORES)[number];
+export const STORE_NAMES = [...V1_STORES, "sync"] as const;
 export type StoreName = (typeof STORE_NAMES)[number];
 
 export type Write =
@@ -17,9 +22,13 @@ export type Write =
  */
 function upgrade(db: IDBDatabase, oldVersion: number): void {
   if (oldVersion < 1) {
-    for (const name of STORE_NAMES) {
+    for (const name of V1_STORES) {
       db.createObjectStore(name, { keyPath: "id" });
     }
+  }
+  if (oldVersion < 2) {
+    // Estado de la copia en la nube (clave, cursor, cambios pendientes). No toca los datos.
+    db.createObjectStore("sync", { keyPath: "id" });
   }
 }
 

@@ -1,6 +1,8 @@
 import { render } from "preact";
 import { App } from "./app";
+import { SYNC_API_URL } from "./config";
 import { SaludStore } from "./data/store";
+import { CloudSync } from "./data/sync";
 import { requestPersistentStorage } from "./platform";
 import { applyTheme } from "./theme";
 import { registerServiceWorker } from "./updates";
@@ -12,7 +14,16 @@ async function start(): Promise<void> {
   try {
     const store = await SaludStore.open();
     applyTheme(store.settings.theme);
-    render(<App store={store} />, root);
+    const cloud = SYNC_API_URL ? await CloudSync.open(store, { api: SYNC_API_URL }).catch(() => null) : null;
+    render(<App store={store} cloud={cloud} />, root);
+    if (cloud) {
+      // Sincroniza al abrir, al recuperar la conexión y al volver a la app.
+      void cloud.sync();
+      window.addEventListener("online", () => void cloud.sync());
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") void cloud.sync();
+      });
+    }
     void requestPersistentStorage();
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

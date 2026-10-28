@@ -1,5 +1,6 @@
 import { authenticate } from "./auth";
 import type { AuthenticatedContext, RequestContext } from "./context";
+import { preflight, withCors } from "./cors";
 import { sha256Hex } from "./crypto";
 import type { Env } from "./env";
 import { ApiError, errorResponse, json, toIso } from "./http";
@@ -50,6 +51,7 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
   const url = new URL(request.url);
   const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, "") : url.pathname;
   const method = request.method.toUpperCase();
+  if (method === "OPTIONS") return preflight(request, env);
   let routeName = "unmatched";
   let response: Response;
 
@@ -98,7 +100,7 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
   console.log(
     JSON.stringify({ event: "request", route: routeName, method, status: response.status, ms: Date.now() - started }),
   );
-  return response;
+  return withCors(response, request, env);
 }
 
 async function health(ctx: RequestContext): Promise<Response> {
