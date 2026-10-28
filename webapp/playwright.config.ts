@@ -25,7 +25,7 @@ export default defineConfig({
       },
   projects: [
     { name: "iPhone 14 Pro", use: { ...devices["iPhone 14 Pro"] } },
-    { name: "iPhone SE", use: { ...devices["iPhone SE (3rd gen)"] }, testMatch: /layout\.spec\.ts/ },
-    { name: "iPhone 15 Pro Max", use: { ...devices["iPhone 15 Pro Max"] }, testMatch: /layout\.spec\.ts/ },
+    // Los móviles de CARLOS y CRISTIAN: todas las pruebas en ambos.
+    { name: "iPhone 15 Pro", use: { ...devices["iPhone 15 Pro"] } },
   ],
 });
