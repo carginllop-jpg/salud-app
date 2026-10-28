@@ -97,13 +97,15 @@ describe("entrenamientos", () => {
     expect(store.openSession("cristian", "d2").id).toBe(draft.id);
   });
 
-  it("finalizar exige series completas", async () => {
+  it("una serie cuenta como hecha con peso y repeticiones; ACABADO exige al menos una y ninguna a medias", async () => {
     const { store } = await openStore();
     const session = store.openSession("cristian", "d1");
-    expect(() => store.finishSession(session.id)).toThrow("Marca al menos una serie");
-    await store.saveSet(session.id, firstExerciseKey("d1"), 1, { weightKg: null, reps: 10, rir: null, completed: true });
+    expect(() => store.finishSession(session.id)).toThrow("al menos una serie");
+    await store.saveSet(session.id, firstExerciseKey("d1"), 1, { weightKg: null, reps: 10, rir: null, completed: false });
+    expect(store.setsForSession(session.id)[0]?.completed).toBe(false);
     expect(() => store.finishSession(session.id)).toThrow("le falta peso o repeticiones");
-    await store.saveSet(session.id, firstExerciseKey("d1"), 1, { weightKg: 60, reps: 10, rir: 2, completed: true });
+    await store.saveSet(session.id, firstExerciseKey("d1"), 1, { weightKg: 60, reps: 10, rir: null, completed: false });
+    expect(store.setsForSession(session.id)[0]?.completed).toBe(true);
     await store.finishSession(session.id);
     expect(store.session(session.id)?.status).toBe("completed");
   });
@@ -159,6 +161,16 @@ describe("métricas corporales", () => {
     expect(() => store.saveMetric("carlos", "2026-10-29", 80, 76)).toThrow();
     await store.deleteMetric("carlos", "2026-10-27");
     expect(store.metrics("carlos")).toHaveLength(1);
+  });
+
+  it("el tema empieza en automático y se conserva al reabrir", async () => {
+    const { store, factory, clock } = await openStore();
+    expect(store.settings.theme).toBe("system");
+    await store.updateTheme("dark");
+    await store.flush();
+    store.close();
+    const { store: reopened } = await openStore(factory, clock);
+    expect(reopened.settings.theme).toBe("dark");
   });
 
   it("la equivalencia de foca es configurable y validada", async () => {

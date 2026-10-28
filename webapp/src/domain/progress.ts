@@ -9,7 +9,7 @@ export interface SetSample {
   isRestPause: boolean;
 }
 
-/** Serie completada con el contexto necesario para las gráficas de MEJORA. */
+/** Serie completada con el contexto necesario para las gráficas de EVOLUCIÓN. */
 export interface ProgressRecord extends SetSample {
   sessionId: string;
   sessionDate: Date;

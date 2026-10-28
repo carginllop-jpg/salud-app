@@ -1,7 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { formatDayTime } from "../domain/dates";
 import { editableNumber, parseDecimal } from "../domain/numbers";
-import type { Profile, WeightUnit } from "../domain/types";
+import type { Theme, WeightUnit } from "../domain/types";
 import { BackupError } from "../data/backup";
 import { useStore } from "../ui/context";
 import { Card, ChipPicker, SectionLabel, Screen } from "../ui/components";
@@ -23,7 +23,7 @@ async function shareOrDownload(fileName: string, contents: string): Promise<void
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-export function Settings(props: { profile: Profile }) {
+export function Settings() {
   const store = useStore();
   const [sealText, setSealText] = useState(editableNumber(store.settings.sealEquivalentKg));
   const [sealMessage, setSealMessage] = useState<string | null>(null);
@@ -80,18 +80,19 @@ export function Settings(props: { profile: Profile }) {
   const counts = store.counts();
   return (
     <Screen title="Ajustes" route={{ name: "settings" }}>
-      <SectionLabel text="Perfil" />
-      <Card>
-        <div class="row-between">
-          <span>Perfil activo</span>
-          <span class="mono">
-            {props.profile.name} {props.profile.emoji}
-          </span>
-        </div>
-        <button class="secondary-button" onClick={() => void store.selectProfile(null)} data-testid="settings-switch-profile">
-          Cambiar de perfil
-        </button>
-      </Card>
+      <SectionLabel text="Tema" />
+      <ChipPicker<Theme>
+        label="Tema"
+        options={[
+          { id: "system", label: "AUTO" },
+          { id: "light", label: "CLARO" },
+          { id: "dark", label: "OSCURO" },
+        ]}
+        value={store.settings.theme}
+        onChange={(theme) => void store.updateTheme(theme)}
+        testId="theme"
+      />
+      <p class="footnote">AUTO sigue el modo claro u oscuro del iPhone.</p>
 
       <SectionLabel text="Unidades" />
       <ChipPicker<WeightUnit>
@@ -103,7 +104,7 @@ export function Settings(props: { profile: Profile }) {
         value={store.settings.weightUnit}
         onChange={(unit) => void store.updateWeightUnit(unit)}
       />
-      <p class="footnote">Todo se guarda en kilogramos; la unidad solo cambia cómo se muestra y se introduce.</p>
+      <p class="footnote">Se guarda siempre en kg; solo cambia cómo se muestra.</p>
 
       <SectionLabel text="Focas · equivalencia recreativa" />
       <Card>
@@ -116,13 +117,13 @@ export function Settings(props: { profile: Profile }) {
         </button>
         {sealMessage ? <p class="footnote">{sealMessage}</p> : null}
       </Card>
-      <p class="footnote">El peso de una foca depende de la especie, el sexo y la edad. Es un dato lúdico, no zoológico.</p>
+      <p class="footnote">Depende de especie, sexo y edad: es un dato lúdico.</p>
 
       <SectionLabel text="Copia de seguridad" dot />
       <Card>
         <p>
-          Tus datos viven solo en este iPhone. Exporta una copia de vez en cuando y guárdala en Archivos o iCloud Drive: sirve para
-          recuperarlos si borras la app o cambias de teléfono.
+          Tus datos viven solo en este iPhone. Exporta una copia de vez en cuando a Archivos o iCloud Drive para
+          no perderlos si borras la app o cambias de móvil.
         </p>
         <button class="primary-button" onClick={() => void exportBackup()} data-testid="export-backup">
           Exportar copia
@@ -140,8 +141,8 @@ export function Settings(props: { profile: Profile }) {
           />
         </label>
         <p class="footnote">
-          Última copia: {store.settings.lastBackupAt ? formatDayTime(new Date(store.settings.lastBackupAt)) : "nunca"}. Importar no
-          borra nada: mezcla la copia con lo que ya tienes.
+          Última copia: {store.settings.lastBackupAt ? formatDayTime(new Date(store.settings.lastBackupAt)) : "nunca"} · importar no
+          borra nada.
         </p>
         {backupMessage ? <p class={backupMessage.error ? "error-text" : "ok-text"}>{backupMessage.text}</p> : null}
       </Card>

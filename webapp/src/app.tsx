@@ -1,4 +1,6 @@
+import { useEffect } from "preact/hooks";
 import { PROFILES } from "./domain/catalog";
+import { applyTheme } from "./theme";
 import type { SaludStore } from "./data/store";
 import { Diet } from "./screens/Diet";
 import { History } from "./screens/History";
@@ -34,8 +36,14 @@ function Routes() {
     case "progress":
       return <Progress key={profile.id} profile={profile} />;
     case "settings":
-      return <Settings profile={profile} />;
+      return <Settings />;
   }
+}
+
+function ThemeSync() {
+  const theme = useStore().settings.theme;
+  useEffect(() => applyTheme(theme), [theme]);
+  return null;
 }
 
 function Banners() {
@@ -60,6 +68,7 @@ function Banners() {
 export function App(props: { store: SaludStore }) {
   return (
     <StoreContext.Provider value={props.store}>
+      <ThemeSync />
       <Banners />
       <Routes />
     </StoreContext.Provider>

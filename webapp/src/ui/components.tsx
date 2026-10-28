@@ -6,21 +6,26 @@ export function Screen(props: {
   route?: Route;
   leading?: ComponentChildren;
   trailing?: ComponentChildren;
+  /** Contenido que se queda fijo bajo la barra superior al hacer scroll. */
+  subheader?: ComponentChildren;
   children: ComponentChildren;
 }) {
   return (
     <div class="screen">
-      <header class="topbar">
-        <div class="topbar-side">
-          {props.leading ??
-            (props.route ? (
-              <button class="link-button" onClick={() => goBack(props.route!)} aria-label="Volver">
-                ‹ Volver
-              </button>
-            ) : null)}
+      <header class="header">
+        <div class="topbar">
+          <div class="topbar-side">
+            {props.leading ??
+              (props.route ? (
+                <button class="link-button" onClick={() => goBack(props.route!)} aria-label="Volver">
+                  ‹ Volver
+                </button>
+              ) : null)}
+          </div>
+          <h1 class="topbar-title">{props.title}</h1>
+          <div class="topbar-side topbar-trailing">{props.trailing}</div>
         </div>
-        <h1 class="topbar-title">{props.title}</h1>
-        <div class="topbar-side topbar-trailing">{props.trailing}</div>
+        {props.subheader ? <div class="subheader">{props.subheader}</div> : null}
       </header>
       <main class="content">{props.children}</main>
     </div>

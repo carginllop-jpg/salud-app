@@ -147,6 +147,8 @@ export function parseBackup(raw: unknown): BackupFile {
     selectedProfileId: settingsValue.selectedProfileId === null ? null : profile(settingsValue.selectedProfileId, "perfil seleccionado"),
     sealEquivalentKg: number(settingsValue.sealEquivalentKg, "equivalencia de foca", LIMITS.sealEquivalentKg.min, LIMITS.sealEquivalentKg.max),
     weightUnit: unit,
+    // Las copias anteriores al selector de tema no lo incluyen.
+    theme: settingsValue.theme === "light" || settingsValue.theme === "dark" ? settingsValue.theme : "system",
     lastBackupAt: nullableIso(settingsValue.lastBackupAt ?? null, "última copia"),
     updatedAt: iso(settingsValue.updatedAt, "actualización de ajustes"),
   };

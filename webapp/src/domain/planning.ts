@@ -16,8 +16,9 @@ export function suggestedWorkoutKey(
 
 const REST_PAUSE = "rest-pause";
 
-export function repsLabel(target: SetTarget): string {
-  if (target.type === "restPause") return REST_PAUSE;
+/** `compact` abrevia rest-pause a "R-P" para la columna estrecha de cada serie. */
+export function repsLabel(target: SetTarget, compact = false): string {
+  if (target.type === "restPause") return compact ? "R-P" : REST_PAUSE;
   const { repsMin, repsMax } = target;
   if (repsMin !== null && repsMax !== null && repsMin !== repsMax) return `${repsMin}–${repsMax}`;
   if (repsMin !== null) return String(repsMin);
@@ -78,8 +79,11 @@ export interface DietAlternative {
   details: string[];
 }
 
+const NBSP = " ";
+
+/** La cantidad va unida con espacios no separables para que "250 g" nunca se parta. */
 function componentText(food: FoodSeed): string {
-  if (food.grams !== undefined) return `${food.food} · ${formatNumber(food.grams, 1)} g`;
+  if (food.grams !== undefined) return `${food.food}${NBSP}·${NBSP}${formatNumber(food.grams, 1)}${NBSP}g`;
   return food.quantityText ?? food.food;
 }
 
@@ -90,7 +94,7 @@ function componentDetails(food: FoodSeed): string[] {
   if (food.grams !== undefined) {
     const approximation = householdApproximation(food.grams, food.gramsPerTablespoon, food.gramsPerTeaspoon);
     if (approximation) {
-      lines.push(`${food.food}: ${householdLabel(approximation)} (aproximado, depende del ingrediente)`);
+      lines.push(`${householdLabel(approximation)} (aprox.)`);
     }
   }
   return lines;

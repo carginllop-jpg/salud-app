@@ -35,11 +35,16 @@ try {
     Start-Process explorer.exe -ArgumentList "/select,`"$($ipa.FullName)`""
 
     $sideloadly = Find-Sideloadly
-    if ($sideloadly) {
-        Start-Process -FilePath $sideloadly
-    } else {
-        Write-Host "No encuentro Sideloadly. Instálalo desde https://sideloadly.io" -ForegroundColor Yellow
+    if (-not $sideloadly) {
+        Write-Host ""
+        Write-Host "Sideloadly NO está instalado, así que no se puede instalar en el iPhone todavía." -ForegroundColor Red
+        Write-Host "Instálalo desde https://sideloadly.io (además necesita iTunes e iCloud de la web de Apple)."
+        Write-Host "Mientras tanto, la app web no necesita nada de esto: https://carginllop-jpg.github.io/salud-web/"
+        Write-Host ""
+        Read-Host "Pulsa Enter para cerrar esta ventana"
+        return
     }
+    Start-Process -FilePath $sideloadly
 
     Write-Host ""
     Write-Host "Ahora:" -ForegroundColor Green

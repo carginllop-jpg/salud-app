@@ -50,7 +50,7 @@ export function Progress(props: { profile: Profile }) {
   const latest = metrics.at(-1);
 
   return (
-    <Screen title="MEJORA" route={{ name: "progress" }}>
+    <Screen title="EVOLUCIÓN" route={{ name: "progress" }}>
       <TodayEntry store={store} profile={props.profile} unit={unit} sealKg={sealKg} latest={latest} />
 
       <ChipPicker label="Periodo" options={PERIODS} value={period} onChange={setPeriod} testId="period" />
@@ -58,7 +58,7 @@ export function Progress(props: { profile: Profile }) {
       <SectionLabel text="Fuerza · e1RM estimado" />
       <Card>
         {movementOptions.length === 0 ? (
-          <Empty title="Sin series completadas" message="Completa entrenamientos para ver tu evolución en este periodo." />
+          <Empty title="Sin series anotadas" message="Termina entrenamientos para ver tu evolución." />
         ) : (
           <>
             <label class="field">
@@ -89,13 +89,13 @@ export function Progress(props: { profile: Profile }) {
           </>
         )}
       </Card>
-      <p class="footnote">e1RM (Epley) = peso × (1 + reps / 30). Es una estimación; excluye series rest-pause y alternativas por dolor.</p>
+      <p class="footnote">e1RM (Epley) = peso × (1 + reps/30). Estimación sin rest-pause ni alternativas.</p>
 
       <SectionLabel text="Volumen por sesión" />
       <Card>
         {records.length === 0 ? <p class="muted">Sin sesiones en este periodo.</p> : <BarChart points={toUnit(sessionVolumes(records))} label="Volumen por sesión" />}
       </Card>
-      <p class="footnote">Volumen = Σ(peso × repeticiones) de las series completadas, en {unit} × reps.</p>
+      <p class="footnote">Volumen = Σ peso × reps de las series anotadas.</p>
 
       <SectionLabel text="Grupo muscular · volumen semanal" />
       <Card>
@@ -117,7 +117,7 @@ export function Progress(props: { profile: Profile }) {
           </>
         )}
       </Card>
-      <p class="footnote">Por grupo muscular solo se compara volumen: los pesos de ejercicios distintos no se suman como fuerza.</p>
+      <p class="footnote">Por grupo solo se compara volumen, nunca pesos de ejercicios distintos.</p>
 
       <SectionLabel text="Peso y grasa corporal" />
       <Card>
@@ -224,11 +224,11 @@ function TodayEntry(props: { store: SaludStore; profile: Profile; unit: WeightUn
             caption={`Último peso · ${formatShortDay(dateFromDayKey(props.latest.day))}`}
             value={formatNumber(round(fromKilograms(props.latest.weightKg, props.unit), 1), 1)}
             unit={props.unit}
-            footnote={`${sealText(props.latest.weightKg, props.sealKg) ?? ""} · equivalencia recreativa: 1 foca = ${formatNumber(props.sealKg)} kg (cámbiala en Ajustes)`}
+            footnote={`${sealText(props.latest.weightKg, props.sealKg) ?? ""} (1 foca = ${formatNumber(props.sealKg)} kg)`}
             testId="latest-weight"
           />
         ) : null}
-        <p class="footnote">Peso entre 20 y 400 kg. Grasa opcional entre 1 y 75 %.</p>
+        <p class="footnote">Peso 20–400 kg · grasa opcional 1–75 %.</p>
       </Card>
     </>
   );

@@ -2,6 +2,7 @@ import { render } from "preact";
 import { App } from "./app";
 import { SaludStore } from "./data/store";
 import { requestPersistentStorage } from "./platform";
+import { applyTheme } from "./theme";
 import { registerServiceWorker } from "./updates";
 import "./styles.css";
 
@@ -10,6 +11,7 @@ async function start(): Promise<void> {
   if (!root) return;
   try {
     const store = await SaludStore.open();
+    applyTheme(store.settings.theme);
     render(<App store={store} />, root);
     void requestPersistentStorage();
   } catch (error) {

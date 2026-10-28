@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DIET, TRAINING, workoutByKey } from "../src/domain/catalog";
+import { formatLongDay } from "../src/domain/dates";
 import { parseDecimal, parseInteger, toKilograms } from "../src/domain/numbers";
 import { dietAlternatives, householdApproximation, householdLabel, suggestedWorkoutKey, targetSummary } from "../src/domain/planning";
 import {
@@ -21,6 +22,12 @@ import {
   validateReps,
   validateSealEquivalent,
 } from "../src/domain/validation";
+
+describe("fechas", () => {
+  it("formato largo sin hora: «miércoles 28 octubre»", () => {
+    expect(formatLongDay(new Date(2026, 9, 28, 21, 46))).toBe("miércoles 28 octubre");
+  });
+});
 
 describe("entrada numérica y validación", () => {
   it("acepta coma y punto con hasta dos decimales", () => {
@@ -139,7 +146,7 @@ describe("planes transcritos", () => {
     expect(DIET.meals.map((meal) => meal.name)).toEqual(["DESAYUNO", "COMIDA", "MERIENDA", "CENA"]);
     const texts = (mealIndex: number, kind: string) =>
       dietAlternatives(DIET.meals[mealIndex]?.categories.find((category) => category.kind === kind)?.alternatives ?? []).map(
-        (alternative) => alternative.text,
+        (alternative) => alternative.text.replace(/\u00a0/g, " "),
       );
     expect(texts(0, "protein")).toEqual([
       "2 huevos + Claras · 100 g",

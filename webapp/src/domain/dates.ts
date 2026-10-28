@@ -31,6 +31,14 @@ export function formatShortDay(date: Date): string {
   return shortDay.format(date);
 }
 
+const weekday = new Intl.DateTimeFormat("es-ES", { weekday: "long" });
+const monthName = new Intl.DateTimeFormat("es-ES", { month: "long" });
+
+/** "miércoles 28 octubre". */
+export function formatLongDay(date: Date): string {
+  return `${weekday.format(date)} ${date.getDate()} ${monthName.format(date)}`;
+}
+
 export function formatDayTime(date: Date): string {
   return dayTime.format(date);
 }

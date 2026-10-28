@@ -1,5 +1,7 @@
 export type ProfileId = "cristian" | "carlos";
 export type WeightUnit = "kg" | "lb";
+/** "system" sigue el modo claro/oscuro del iPhone. */
+export type Theme = "system" | "light" | "dark";
 export type SessionStatus = "inProgress" | "completed";
 export type MuscleGroup =
   | "pecho"
@@ -72,6 +74,7 @@ export interface Settings {
   selectedProfileId: ProfileId | null;
   sealEquivalentKg: number;
   weightUnit: WeightUnit;
+  theme: Theme;
   lastBackupAt: string | null;
   updatedAt: string;
 }

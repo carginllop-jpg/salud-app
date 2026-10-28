@@ -1,5 +1,5 @@
 import { workoutByKey } from "../domain/catalog";
-import { formatDayTime } from "../domain/dates";
+import { formatLongDay } from "../domain/dates";
 import { formatWeight } from "../domain/numbers";
 import { volume } from "../domain/progress";
 import type { Profile } from "../domain/types";
@@ -33,7 +33,7 @@ export function History(props: { profile: Profile }) {
             <li class="list-row" key={session.id}>
               <a class="list-main" href={`#/workout/${encodeURIComponent(session.id)}`}>
                 <strong>{title}</strong>
-                <span class="muted mono">{formatDayTime(new Date(session.date))}</span>
+                <span class="muted mono">{formatLongDay(new Date(session.date))}</span>
                 <span class="muted mono">
                   {sets.length} series · volumen {formatWeight(volume(samples), unit, 0)}
                 </span>

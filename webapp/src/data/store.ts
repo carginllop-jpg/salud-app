@@ -9,6 +9,7 @@ import type {
   SetEntry,
   SetLog,
   Settings,
+  Theme,
   WeightUnit,
 } from "../domain/types";
 import {
@@ -43,6 +44,11 @@ function byId<T extends { id: string }>(items: readonly T[]): Map<string, T> {
 
 function hasData(set: SetLog): boolean {
   return set.weightKg !== null || set.reps !== null || set.rir !== null || set.completed;
+}
+
+/** Una serie está hecha cuando tiene peso y repeticiones; no hace falta marcarla aparte. */
+export function isDone(set: Pick<SetLog, "weightKg" | "reps">): boolean {
+  return set.weightKg !== null && set.reps !== null;
 }
 
 export interface StoreOptions {
@@ -81,13 +87,16 @@ export class SaludStore {
     ]);
     const clock = options.clock ?? (() => new Date());
     const stored = settings.find((record) => record.id === "app");
-    const initialSettings: Settings = stored ?? {
+    const initialSettings: Settings = {
       id: "app",
       selectedProfileId: null,
       sealEquivalentKg: DEFAULT_SEAL_EQUIVALENT_KG,
       weightUnit: "kg",
+      theme: "system",
       lastBackupAt: null,
       updatedAt: clock().toISOString(),
+      // Lo guardado gana; los campos nuevos (p. ej. `theme`) toman su valor por defecto.
+      ...stored,
     };
     return new SaludStore(db, byId(sessions), byId(logs), byId(sets), byId(metrics), initialSettings, clock);
   }
@@ -157,6 +166,10 @@ export class SaludStore {
 
   updateWeightUnit(unit: WeightUnit): Promise<void> {
     return this.updateSettings({ weightUnit: unit });
+  }
+
+  updateTheme(theme: Theme): Promise<void> {
+    return this.updateSettings({ theme });
   }
 
   // ---- Sesiones ----
@@ -258,7 +271,7 @@ export class SaludStore {
       weightKg: entry.weightKg,
       reps: entry.reps,
       rir: entry.rir,
-      completed: entry.completed,
+      completed: isDone(entry),
       updatedAt: this.now(),
     };
     this.sets.set(id, set);
@@ -290,16 +303,16 @@ export class SaludStore {
     return [];
   }
 
-  /** Exige al menos una serie completada y que todas las completadas tengan peso y repeticiones. */
+  /** Exige al menos una serie con peso y repeticiones, y ninguna serie a medias. */
   finishSession(sessionId: string): Promise<void> {
     const session = this.requireSession(sessionId);
-    const completed = this.setsForSession(sessionId).filter((set) => set.completed);
-    if (completed.length === 0) throw new ValidationError("Marca al menos una serie como completada.");
-    const incomplete = completed.find((set) => set.weightKg === null || set.reps === null);
-    if (incomplete) {
-      const name = exerciseByKey(incomplete.exerciseKey)?.name ?? incomplete.exerciseKey;
-      throw new ValidationError(`${name}: la serie ${incomplete.setNumber} está completada pero le falta peso o repeticiones.`);
+    const sets = this.setsForSession(sessionId);
+    const partial = sets.find((set) => (set.weightKg === null) !== (set.reps === null));
+    if (partial) {
+      const name = exerciseByKey(partial.exerciseKey)?.name ?? partial.exerciseKey;
+      throw new ValidationError(`${name}: a la serie ${partial.setNumber} le falta peso o repeticiones.`);
     }
+    if (!sets.some(isDone)) throw new ValidationError("Anota peso y repeticiones en al menos una serie.");
     const now = this.now();
     const finished: Session = {
       ...session,
@@ -377,7 +390,7 @@ export class SaludStore {
       const date = new Date(session.date);
       if (since !== null && date < since) continue;
       for (const set of this.setsForSession(session.id)) {
-        if (!set.completed || set.weightKg === null || set.reps === null) continue;
+        if (set.weightKg === null || set.reps === null) continue;
         const exercise = exerciseByKey(set.exerciseKey);
         if (!exercise) continue;
         records.push({
@@ -450,6 +463,7 @@ export class SaludStore {
         ...this.settingsRecord,
         sealEquivalentKg: backup.settings.sealEquivalentKg,
         weightUnit: backup.settings.weightUnit,
+        theme: backup.settings.theme,
       };
       writes.push({ store: "settings", put: this.settingsRecord });
     }
