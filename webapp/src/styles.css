@@ -392,6 +392,53 @@ p {
   color: var(--on-accent);
 }
 
+/* Botón de guardar: verde 4 segundos al guardar; si algo falla, el aviso va en el propio botón. */
+.button-saved {
+  background: var(--ok);
+  color: var(--bg);
+}
+
+.button-error {
+  background: transparent;
+  border: 2px solid #d1242f;
+  color: #d1242f;
+  font-size: 0.9em;
+}
+
+/* Gráfica de peso (color del texto) y grasa (color de los detalles). */
+.body-line-weight,
+.body-line-fat {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.body-line-weight {
+  stroke: var(--fg);
+}
+
+.body-line-fat {
+  stroke: var(--accent);
+}
+
+.body-dot-weight {
+  fill: var(--fg);
+}
+
+.body-dot-fat {
+  fill: var(--accent);
+}
+
+.chart-axis .body-legend-weight {
+  fill: var(--fg);
+  font-weight: 700;
+}
+
+.chart-axis .body-legend-fat {
+  fill: var(--accent);
+  font-weight: 700;
+}
+
 .secondary-button {
   border: 1px solid var(--line);
   background: transparent;

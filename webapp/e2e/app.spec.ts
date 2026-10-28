@@ -173,8 +173,11 @@ test("peso y grasa por perfil, sin mezclar datos", async ({ page }) => {
   await page.getByTestId("today-weight").fill("88,4");
   await page.getByTestId("today-fat").fill("17");
   await page.getByTestId("save-today").click();
-  await expect(page.getByTestId("latest-weight")).toContainText("88,4");
-  await expect(page.getByTestId("latest-weight")).toContainText("focas");
+  await expect(page.getByTestId("save-today")).toHaveText("Guardado ✓");
+  await expect(page.getByTestId("save-today")).toHaveClass(/button-saved/);
+  await expect(page.getByTestId("save-today")).toHaveText("Guardar medición de la semana", { timeout: 6_000 });
+  await expect(page.getByTestId("metric-2026-10-26")).toContainText("88,4");
+  await expect(page.locator(".body-chart")).toContainText("44");
 
   await page.goto("./");
   await expect(page.getByTestId("metric-reminder")).toHaveCount(0);

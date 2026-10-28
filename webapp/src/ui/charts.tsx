@@ -158,3 +158,76 @@ export function WeeklyBarChart(props: { points: ChartPoint[]; label: string; uni
     </svg>
   );
 }
+
+/**
+ * Peso corporal (eje Y izquierdo) y % de grasa (eje Y derecho) en la misma gráfica, una medición por semana;
+ * el eje X lleva el número de semana del año.
+ */
+export function BodyChart(props: { points: { date: Date; weight: number; fat: number | null }[]; unit: string; height?: number }) {
+  const height = props.height ?? 190;
+  const points = props.points;
+  if (points.length === 0) return null;
+  const pad = { top: 26, right: 40, bottom: 22, left: 40 };
+  const plotWidth = WIDTH - pad.left - pad.right;
+  const bottom = height - pad.bottom;
+  const plotHeight = bottom - pad.top;
+  const x = (index: number) => pad.left + (points.length === 1 ? plotWidth / 2 : (index / (points.length - 1)) * plotWidth);
+  const [wMin, wMax] = yRange(points.map((point) => point.weight), false);
+  const fats = points.flatMap((point, index) => (point.fat === null ? [] : [{ index, value: point.fat }]));
+  const [fMin, fMax] = fats.length > 0 ? yRange(fats.map((point) => point.value), false) : [0, 1];
+  const yWeight = (value: number) => pad.top + (1 - (value - wMin) / (wMax - wMin)) * plotHeight;
+  const yFat = (value: number) => pad.top + (1 - (value - fMin) / (fMax - fMin)) * plotHeight;
+  const line = (coords: [number, number][]) => coords.map(([cx, cy], index) => `${index === 0 ? "M" : "L"}${cx.toFixed(1)},${cy.toFixed(1)}`).join(" ");
+  // Con muchas semanas, solo se rotulan algunas para que no se pisen.
+  const labelEvery = Math.ceil(points.length / 8);
+  const last = points[points.length - 1]!;
+  return (
+    <svg
+      class="chart body-chart"
+      viewBox={`0 0 ${WIDTH} ${height}`}
+      role="img"
+      aria-label={`Peso y grasa corporal: ${points.length} mediciones; la última, ${formatNumber(last.weight, 1)} ${props.unit}${last.fat === null ? "" : ` y ${formatNumber(last.fat, 1)} %`}`}
+    >
+      <g class="chart-axis">
+        <text class="body-legend-weight" x={pad.left} y={10} text-anchor="start">
+          — PESO ({props.unit.toUpperCase()})
+        </text>
+        <text class="body-legend-fat" x={WIDTH - pad.right} y={10} text-anchor="end">
+          % GRASA —
+        </text>
+        <line x1={pad.left} y1={bottom} x2={WIDTH - pad.right} y2={bottom} />
+        <text x={pad.left - 6} y={pad.top + 4} text-anchor="end">
+          {formatNumber(wMax, 1)}
+        </text>
+        <text x={pad.left - 6} y={bottom} text-anchor="end">
+          {formatNumber(wMin, 1)}
+        </text>
+        {fats.length > 0 ? (
+          <>
+            <text x={WIDTH - pad.right + 6} y={pad.top + 4} text-anchor="start">
+              {formatNumber(fMax, 1)}
+            </text>
+            <text x={WIDTH - pad.right + 6} y={bottom} text-anchor="start">
+              {formatNumber(fMin, 1)}
+            </text>
+          </>
+        ) : null}
+        {points.map((point, index) =>
+          index % labelEvery === 0 || index === points.length - 1 ? (
+            <text key={point.date.getTime()} x={x(index)} y={height - 6} text-anchor="middle">
+              {isoWeek(point.date)}
+            </text>
+          ) : null,
+        )}
+      </g>
+      <path class="body-line-weight" d={line(points.map((point, index) => [x(index), yWeight(point.weight)]))} />
+      {points.map((point, index) => (
+        <circle key={point.date.getTime()} class="body-dot-weight" cx={x(index)} cy={yWeight(point.weight)} r={3} />
+      ))}
+      {fats.length > 0 ? <path class="body-line-fat" d={line(fats.map((point) => [x(point.index), yFat(point.value)]))} /> : null}
+      {fats.map((point) => (
+        <circle key={point.index} class="body-dot-fat" cx={x(point.index)} cy={yFat(point.value)} r={3} />
+      ))}
+    </svg>
+  );
+}
