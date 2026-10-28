@@ -35,7 +35,7 @@ export function Home(props: { profile: Profile }) {
           Hace tiempo que no guardas una copia de seguridad. Ve a Ajustes → Copia de seguridad.
         </a>
       ) : null}
-      <div class="stack">
+      <div class="stack home-tiles">
         <Tile
           title="ENTRENE"
           subtitle={suggested ? `Sugerido: ${suggested.title}` : "Registrar entrenamiento"}

@@ -11,6 +11,13 @@ async function swipe(page: Page, direction: "left" | "right") {
   await page.mouse.up();
 }
 
+// La semana depende de la fecha: las pruebas empiezan un lunes (26 octubre 2026).
+const MONDAY = new Date(2026, 9, 26, 10);
+
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(MONDAY);
+});
+
 async function chooseProfile(page: Page, id: "cristian" | "carlos") {
   await page.getByTestId(`profile-${id}`).click();
   await expect(page.getByTestId("profile-name")).toHaveText(id.toUpperCase());
@@ -42,8 +49,14 @@ test("registrar una sesión, ver pesos anteriores y conservar todo al recargar",
   await expect(page.getByTestId("finish")).toHaveText("ACABADO");
   await page.getByTestId("finish").click();
 
+  await expect(page.getByTestId("day-1")).toContainText("HECHO");
   await expect(page.getByTestId("day-2")).toContainText("SUGERIDO");
   await page.getByTestId("day-1").click();
+  await expect(page.getByTestId("weight-0-1")).toHaveValue("80,5");
+
+  // Repetir PUSH desde «hacer otro hoy» muestra lo de la última vez.
+  await page.goto("./#/training");
+  await page.getByTestId("other-1").click();
   await expect(page.getByTestId("prev-0-1")).toContainText("80,5×9");
   await expect(page.getByTestId("previous-0")).toContainText("Última vez");
 
@@ -53,11 +66,36 @@ test("registrar una sesión, ver pesos anteriores y conservar todo al recargar",
   await expect(page.getByTestId("profile-name")).toHaveText("CRISTIAN");
 });
 
+test("EN CURSO solo con datos y la semana se reorganiza al entrenar otro día", async ({ page }) => {
+  await page.goto("./");
+  await chooseProfile(page, "carlos");
+  await page.getByTestId("tile-training").click();
+  await page.getByTestId("day-4").click();
+  await swipe(page, "right");
+  await expect(page.getByTestId("day-4")).not.toContainText("EN CURSO");
+
+  await page.getByTestId("day-4").click();
+  await page.getByTestId("reps-0-1").fill("8");
+  await swipe(page, "right");
+  await expect(page.getByTestId("day-4")).toContainText("EN CURSO");
+
+  // Lunes: se hace LEG en lugar de PUSH y el resto de la semana sigue desde ahí.
+  await page.getByTestId("day-4").click();
+  await page.getByTestId("weight-0-1").fill("100");
+  await page.getByTestId("finish").click();
+  await expect(page.getByTestId("day-1")).toContainText("LEG");
+  await expect(page.getByTestId("day-1")).toContainText("HECHO");
+  await expect(page.getByTestId("day-2")).toContainText("TORSO");
+  await expect(page.getByTestId("day-2")).toContainText("SUGERIDO");
+  await expect(page.getByTestId("rest-3")).toBeVisible();
+  await expect(page.getByTestId("day-5")).toContainText("PUSH");
+});
+
 test("ACABADO sin series anotadas o con una a medias muestra el motivo", async ({ page }) => {
   await page.goto("./");
   await chooseProfile(page, "cristian");
   await page.getByTestId("tile-training").click();
-  await page.getByTestId("day-3").click();
+  await page.getByTestId("day-4").click();
   await page.getByTestId("finish").click();
   await expect(page.getByTestId("finish-error")).toContainText("al menos una serie");
   await page.getByTestId("weight-0-1").fill("40");

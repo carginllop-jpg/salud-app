@@ -8,6 +8,7 @@ const browser = await webkit.launch();
 const context = await browser.newContext({ ...devices["iPhone 14 Pro"], colorScheme: "dark", locale: "es-ES" });
 const page = await context.newPage();
 const shot = (name: string) => page.screenshot({ path: `${output}/${name}.png`, fullPage: true });
+await page.clock.setFixedTime(new Date(2026, 9, 26, 10));
 await page.goto(baseURL);
 await page.getByTestId("profile-cristian").waitFor();
 await shot("1-perfiles");

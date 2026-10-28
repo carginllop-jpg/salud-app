@@ -915,3 +915,35 @@ select:focus {
   padding: 48px 24px;
   text-align: center;
 }
+
+.done-card {
+  opacity: 0.72;
+}
+
+.other-workouts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Los tres accesos de inicio ocupan al menos dos tercios de la pantalla. */
+.home-tiles {
+  min-height: 67svh;
+}
+
+.home-tiles .tile {
+  flex: 1;
+  padding: 18px 20px;
+}
+
+.home-tiles .tile-title {
+  font-size: 2.3em;
+}
+
+.home-tiles .tile-subtitle {
+  font-size: 0.85em;
+}
+
+.home-tiles .tile-icon {
+  font-size: 1.8em;
+}

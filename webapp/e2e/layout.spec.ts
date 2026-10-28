@@ -2,6 +2,11 @@ import { expect, test } from "@playwright/test";
 
 const SCREENS = ["#/", "#/training", "#/diet", "#/progress", "#/settings"];
 
+// Lunes, para que el Día 1 aparezca como day-1.
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 9, 26, 10));
+});
+
 test("ninguna pantalla se desborda horizontalmente y los controles miden al menos 44 pt", async ({ page }) => {
   await page.goto("./");
   await page.getByTestId("profile-cristian").click();

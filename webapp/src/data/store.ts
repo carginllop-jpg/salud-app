@@ -194,6 +194,12 @@ export class SaludStore {
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
   }
 
+  /** Hay un entrenamiento empezado (con algún dato anotado) y sin ACABADO. */
+  hasDraftWithData(profileId: ProfileId, workoutKey: string): boolean {
+    const draft = this.draftSession(profileId, workoutKey);
+    return draft !== undefined && this.setsForSession(draft.id).some(hasData);
+  }
+
   suggestedWorkoutKey(profileId: ProfileId): string | null {
     return suggestedWorkoutKey(TRAINING.workouts, this.lastCompletedSession(profileId)?.workoutKey ?? null);
   }
