@@ -301,6 +301,41 @@ function withUserAdditions(plan: DietPlan): DietPlan {
 
 export const DIET: DietPlan = withUserAdditions(dietJson as DietPlan);
 
+/** Componentes del postre a partir del texto del plan ("150 g kéfir + 70 g frutos rojos + …"). */
+export function dessertComponents(plan: DietPlan = DIET): { food: string; grams: number }[] {
+  const value = plan.notes.find((note) => note.section === "dessert")?.value ?? "";
+  return value.split("+").flatMap((part) => {
+    const match = /^\s*(\d+(?:[.,]\d+)?)\s*g\s+(.+?)\s*$/.exec(part);
+    if (!match) return [];
+    const food = match[2]!;
+    return [{ food: food.charAt(0).toUpperCase() + food.slice(1), grams: Number(match[1]!.replace(",", ".")) }];
+  });
+}
+
+export interface FruitSwap {
+  food: string;
+  grams: number;
+  /** Medida casera aproximada. */
+  portion: string;
+  /** Qué se pierde o se gana frente a los frutos rojos. */
+  note: string;
+}
+
+/**
+ * Cambios de fruta para los 70 g de frutos rojos del postre: ~5 g de hidratos y ~30 kcal
+ * (frutos rojos ≈ 7 g de hidratos sin fibra y 40 kcal por 100 g). Se iguala en hidratos, no en
+ * fibra ni polifenoles, en los que los frutos rojos son difíciles de igualar.
+ */
+export const DESSERT_FRUIT_SWAPS: FruitSwap[] = [
+  { food: "Fresas", grams: 80, portion: "5–6 fresas", note: "la más parecida" },
+  { food: "Kiwi", grams: 40, portion: "½ kiwi", note: "buena fibra" },
+  { food: "Mandarina", grams: 50, portion: "1 pequeña", note: "similar" },
+  { food: "Sandía o melón", grams: 70, portion: "1 tajada fina", note: "menos fibra, sacia menos" },
+  { food: "Manzana o pera", grams: 45, portion: "¼ pieza", note: "algo menos de fibra" },
+  { food: "Piña", grams: 45, portion: "1 rodaja fina", note: "poca fibra" },
+  { food: "Plátano", grams: 25, portion: "¼ pequeño", note: "la menos equivalente: muy poca cantidad" },
+];
+
 export const FOOD_CATEGORY_LABELS: Record<FoodCategoryKind, string> = {
   fruitVegetable: "Fruta / verdura",
   protein: "Proteína",
@@ -322,6 +357,10 @@ const FOOD_EMOJI: [RegExp, string][] = [
   [/manzana|pera/i, "🍎"],
   [/kiwi/i, "🥝"],
   [/plátano/i, "🍌"],
+  [/fresa/i, "🍓"],
+  [/mandarina/i, "🍊"],
+  [/sandía|melón/i, "🍉"],
+  [/piña/i, "🍍"],
   [/hoja verde|verdura/i, "🥬"],
   [/whey|vegan protein/i, "🥤"],
   [/queso|yogur|kéfir/i, "🥛"],

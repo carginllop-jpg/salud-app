@@ -982,3 +982,15 @@ select:focus {
 a {
   -webkit-user-drag: none;
 }
+
+/* Cambios de fruta del postre: sangrados bajo los frutos rojos y algo más pequeños. */
+.swaps {
+  margin: 4px 0 6px calc(1.6em + 10px);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.swap-row {
+  font-size: 0.92em;
+}

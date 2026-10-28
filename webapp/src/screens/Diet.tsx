@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import { DIET, FOOD_CATEGORY_EMOJI, FOOD_CATEGORY_LABELS, foodEmoji, type DietNoteSeed } from "../domain/catalog";
+import { DESSERT_FRUIT_SWAPS, DIET, dessertComponents, FOOD_CATEGORY_EMOJI, FOOD_CATEGORY_LABELS, foodEmoji, type DietNoteSeed } from "../domain/catalog";
 import { dietAlternatives, householdApproximation, mealKeyForTime, shortHouseholdLabel } from "../domain/planning";
 import { Card, ChipPicker, SectionLabel, Screen } from "../ui/components";
 import { goBack } from "../ui/router";
@@ -41,6 +41,46 @@ function NoteRows(props: { notes: DietNoteSeed[]; emoji?: string }) {
         );
       })}
     </Card>
+  );
+}
+
+/** Postre del plan, con cambios de fruta equivalentes para los frutos rojos. */
+function DessertCard() {
+  return (
+    <div class="card group-card group-fruitVegetable" data-testid="dessert">
+      {dessertComponents().map((component) => (
+        <div key={component.food}>
+          <div class="food-row">
+            <span class="food-emoji" aria-hidden="true">
+              {foodEmoji(component.food)}
+            </span>
+            <div class="food">
+              {component.food} · {component.grams} g
+            </div>
+          </div>
+          {/frutos rojos/i.test(component.food) ? (
+            <div class="swaps">
+              <p class="footnote one-line">o cambia los frutos rojos por (≈ 5 g hidratos):</p>
+              {DESSERT_FRUIT_SWAPS.map((swap) => (
+                <div class="food-row swap-row" key={swap.food}>
+                  <span class="food-emoji" aria-hidden="true">
+                    {foodEmoji(swap.food)}
+                  </span>
+                  <div>
+                    <div>
+                      {swap.food} · {swap.grams} g
+                    </div>
+                    <p class="footnote one-line">
+                      {swap.portion} · {swap.note}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -130,7 +170,7 @@ export function Diet() {
       <NoteRows notes={section("hydration")} />
 
       <SectionLabel text="Postre" />
-      <NoteRows notes={section("dessert")} />
+      <DessertCard />
 
       <SectionLabel text="Suplementación · plan original" />
       <NoteRows notes={section("supplement")} emoji="💊" />

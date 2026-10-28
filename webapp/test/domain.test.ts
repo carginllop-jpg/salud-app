@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DIET, TRAINING, weekPlan, workoutByKey } from "../src/domain/catalog";
+import { DESSERT_FRUIT_SWAPS, DIET, dessertComponents, TRAINING, weekPlan, workoutByKey } from "../src/domain/catalog";
 import { formatLongDay } from "../src/domain/dates";
 import { buildSchedule } from "../src/domain/schedule";
 import { parseDecimal, parseInteger, toKilograms } from "../src/domain/numbers";
@@ -261,6 +261,34 @@ describe("añadidos al plan de comida", () => {
   it("la verdura de hoja verde muestra opciones en comida y cena", () => {
     for (const mealIndex of [1, 3]) {
       expect(fruit(mealIndex)[0]?.details).toEqual(["Espinaca, brócoli, judía verde, calabacín…"]);
+    }
+  });
+});
+
+describe("postre", () => {
+  it("separa los componentes del plan sin repetir «Postre»", () => {
+    expect(dessertComponents()).toEqual([
+      { food: "Kéfir", grams: 150 },
+      { food: "Frutos rojos", grams: 70 },
+      { food: "Frutos secos", grams: 10 },
+    ]);
+  });
+
+  it("los cambios de fruta aportan unos 5 g de hidratos como los 70 g de frutos rojos", () => {
+    // Hidratos disponibles (sin fibra) por 100 g, tablas españolas aproximadas.
+    const carbsPer100: Record<string, number> = {
+      Fresas: 6,
+      Kiwi: 12,
+      Mandarina: 10.5,
+      "Sandía o melón": 7.5,
+      "Manzana o pera": 11.5,
+      Piña: 11.5,
+      Plátano: 20,
+    };
+    const target = (70 * 7) / 100;
+    for (const swap of DESSERT_FRUIT_SWAPS) {
+      const carbs = (swap.grams * carbsPer100[swap.food]!) / 100;
+      expect(Math.abs(carbs - target), swap.food).toBeLessThanOrEqual(0.5);
     }
   });
 });
