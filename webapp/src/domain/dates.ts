@@ -46,3 +46,12 @@ export function formatDayTime(date: Date): string {
 export function formatTinyDay(date: Date): string {
   return tinyDay.format(date);
 }
+
+/** Número de semana del año (ISO 8601: la semana 1 es la que contiene el primer jueves). */
+export function isoWeek(date: Date): number {
+  const day = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  // El jueves de esa semana decide a qué año y semana pertenece.
+  day.setUTCDate(day.getUTCDate() + 4 - (day.getUTCDay() || 7));
+  const yearStart = Date.UTC(day.getUTCFullYear(), 0, 1);
+  return Math.ceil(((day.getTime() - yearStart) / 86_400_000 + 1) / 7);
+}

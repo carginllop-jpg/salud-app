@@ -3,7 +3,7 @@ import { mealKeyForTime } from "../domain/planning";
 import { formatNumber, formatWeight } from "../domain/numbers";
 import { periodStart, seals, weeklyTotalVolume } from "../domain/progress";
 import type { Profile } from "../domain/types";
-import { TrendChart } from "../ui/charts";
+import { WeeklyBarChart } from "../ui/charts";
 import { useStore } from "../ui/context";
 import { SectionLabel, Screen, Tile } from "../ui/components";
 import { navigate } from "../ui/router";
@@ -72,6 +72,8 @@ export function Home(props: { profile: Profile }) {
 }
 
 const CHART_WEEKS = 12;
+/** La gráfica de inicio aparece al cumplir un mes: al menos 4 semanas con entrenos registrados. */
+const MIN_WEEKS_WITH_DATA = 4;
 
 /** Total levantado por semana, en focas, de las últimas 12 semanas. */
 function WeeklySeals(props: { profile: Profile }) {
@@ -80,6 +82,7 @@ function WeeklySeals(props: { profile: Profile }) {
   const sealKg = store.settings.sealEquivalentKg;
   const records = store.progressRecords(props.profile.id, periodStart("3m", now));
   const points = weeklyTotalVolume(records, now, CHART_WEEKS).map((point) => ({ date: point.date, value: seals(point.value, sealKg) ?? 0 }));
+  if (points.filter((point) => point.value > 0).length < MIN_WEEKS_WITH_DATA) return null;
   const last = points.at(-1);
   return (
     <section class="home-chart" data-testid="weekly-seals">
@@ -89,11 +92,7 @@ function WeeklySeals(props: { profile: Profile }) {
           {last ? `${formatNumber(last.value, 1)} focas` : ""}
         </span>
       </div>
-      {points.length > 0 ? (
-        <TrendChart points={points} label="Peso total levantado por semana, en focas" emoji={props.profile.emoji} />
-      ) : (
-        <p class="footnote">Termina un entrenamiento para ver aquí tu evolución en focas.</p>
-      )}
+      <WeeklyBarChart points={points} label="Peso total levantado por semana, en focas" unit="focas" />
     </section>
   );
 }

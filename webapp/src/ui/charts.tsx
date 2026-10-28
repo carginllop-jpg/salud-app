@@ -1,4 +1,4 @@
-import { formatTinyDay } from "../domain/dates";
+import { formatTinyDay, isoWeek } from "../domain/dates";
 import { formatNumber } from "../domain/numbers";
 import type { ChartPoint } from "../domain/progress";
 
@@ -105,35 +105,56 @@ export function BarChart(props: { points: ChartPoint[]; label: string; accent?: 
 }
 
 /**
- * Evolución semanal con el emoji del perfil (🐀 o 🦭) sobre el último valor y una línea con los
- * anteriores. Puntos equiespaciados: una semana por punto.
+ * Barras semanales de inicio: solo el borde, en el color de los detalles. El eje Y lleva la unidad
+ * (focas o elefantes) y el X el número de semana del año.
  */
-export function TrendChart(props: { points: ChartPoint[]; label: string; emoji: string; height?: number; digits?: number }) {
-  const height = props.height ?? 130;
+export function WeeklyBarChart(props: { points: ChartPoint[]; label: string; unit: string; height?: number; digits?: number }) {
+  const height = props.height ?? 150;
   const digits = props.digits ?? 1;
   const points = props.points;
   const first = points[0];
   const last = points[points.length - 1];
   if (!first || !last) return null;
   const [, max] = yRange(points.map((point) => point.value), true);
-  const top = PADDING.top + 14;
-  const plotWidth = WIDTH - PADDING.left - PADDING.right - 12;
-  const plotHeight = height - top - PADDING.bottom;
-  const x = (index: number) => PADDING.left + (points.length === 1 ? plotWidth : (index / (points.length - 1)) * plotWidth);
+  const top = PADDING.top + 12;
+  const bottom = height - PADDING.bottom;
+  const plotWidth = WIDTH - PADDING.left - PADDING.right;
+  const plotHeight = bottom - top;
+  const slot = plotWidth / points.length;
+  const barWidth = Math.max(4, Math.min(24, slot * 0.62));
   const y = (value: number) => top + (1 - value / max) * plotHeight;
-  const path = points.map((point, index) => `${index === 0 ? "M" : "L"}${x(index).toFixed(1)},${y(point.value).toFixed(1)}`).join(" ");
-  const lastX = x(points.length - 1);
-  const lastY = y(last.value);
+  const ticks = [0, max / 2, max];
   return (
-    <svg class="chart chart-accent trend-chart" viewBox={`0 0 ${WIDTH} ${height}`} role="img" aria-label={describe(points, props.label, digits)}>
-      <Axis min={0} max={max} height={height} first={first.date} last={last.date} digits={digits} />
-      <path class="chart-line" d={path} />
-      {points.slice(0, -1).map((point, index) => (
-        <circle class="chart-dot" cx={x(index)} cy={y(point.value)} r={2.5} />
-      ))}
-      <text class="trend-emoji" x={lastX} y={lastY} text-anchor="middle" dominant-baseline="central">
-        {props.emoji}
-      </text>
+    <svg class="chart weekly-bars" viewBox={`0 0 ${WIDTH} ${height}`} role="img" aria-label={describe(points, props.label, digits)}>
+      <g class="chart-axis">
+        <text x={PADDING.left - 6} y={PADDING.top} text-anchor="end">
+          {props.unit.toUpperCase()}
+        </text>
+        {ticks.map((tick) => (
+          <text key={tick} x={PADDING.left - 6} y={y(tick) + 3} text-anchor="end">
+            {formatNumber(tick, digits)}
+          </text>
+        ))}
+        <line x1={PADDING.left} y1={bottom} x2={WIDTH - PADDING.right} y2={bottom} />
+        {points.map((point, index) => (
+          <text key={point.date.getTime()} x={PADDING.left + index * slot + slot / 2} y={height - 6} text-anchor="middle">
+            {isoWeek(point.date)}
+          </text>
+        ))}
+      </g>
+      {points.map((point, index) =>
+        point.value > 0 ? (
+          <rect
+            key={point.date.getTime()}
+            class="weekly-bar"
+            x={PADDING.left + index * slot + (slot - barWidth) / 2}
+            y={y(point.value)}
+            width={barWidth}
+            height={Math.max(bottom - y(point.value), 1)}
+            rx={3}
+          />
+        ) : null,
+      )}
     </svg>
   );
 }

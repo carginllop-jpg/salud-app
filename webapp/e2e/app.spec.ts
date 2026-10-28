@@ -396,19 +396,25 @@ test("COMIDA: arrastrar cambia de comida y desde el borde vuelve al menú", asyn
   await expect(page.getByTestId("tile-diet")).toBeVisible();
 });
 
-test("inicio: gráfica semanal en focas con el emoji del perfil", async ({ page }) => {
+test("inicio: la gráfica semanal en focas en barras solo aparece al cumplir un mes (4 semanas con entrenos)", async ({ page }) => {
   await page.goto("./");
   await chooseProfile(page, "carlos");
-  await expect(page.getByTestId("weekly-seals")).toContainText("Termina un entrenamiento");
-  await page.getByTestId("tile-training").click();
-  await page.getByTestId("day-1").click();
-  await page.getByTestId("weight-0-1").fill("100");
-  await page.getByTestId("reps-0-1").fill("10");
-  await page.getByTestId("finish").click();
-  await swipe(page, "right");
-  // 100 kg × 10 = 1000 kg = 10 focas de 100 kg.
-  await expect(page.getByTestId("weekly-seals-value")).toHaveText("10 focas");
-  await expect(page.getByTestId("weekly-seals").locator(".trend-emoji")).toHaveText("🦭");
+  // Un entreno el lunes de cada semana: 5, 12, 19 y 26 de octubre.
+  for (const [index, day] of [5, 12, 19, 26].entries()) {
+    await page.clock.setFixedTime(new Date(2026, 9, day, 10));
+    await page.goto("./#/training");
+    await page.getByTestId("day-1").click();
+    await page.getByTestId("weight-0-1").fill("50");
+    await page.getByTestId("finish").click();
+  await page.goto("./");
+  await expect(page.getByTestId("profile-name")).toHaveText("CARLOS");
+    if (index < 3) await expect(page.getByTestId("weekly-seals")).toHaveCount(0);
+  }
+  await expect(page.getByTestId("weekly-seals")).toBeVisible();
+  await expect(page.getByTestId("weekly-seals-value")).toContainText("focas");
+  // Barras con su número de semana del año (la 44 es la del 26 de octubre de 2026) y sin emoji.
+  await expect(page.getByTestId("weekly-seals").locator(".weekly-bar")).toHaveCount(4);
+  await expect(page.getByTestId("weekly-seals").locator("svg")).toContainText("44");
 });
 
 test("COMIDA: al cambiar de comida arrastrando, la pantalla vuelve a su sitio", async ({ page }) => {

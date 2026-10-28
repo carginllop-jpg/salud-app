@@ -1209,6 +1209,9 @@ a {
   gap: 4px;
 }
 
-.trend-emoji {
-  font-size: 20px;
+/* Barras semanales de inicio: solo el borde, en el color de los detalles. */
+.weekly-bar {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
 }
