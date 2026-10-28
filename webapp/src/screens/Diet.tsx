@@ -1,6 +1,6 @@
 import { useState } from "preact/hooks";
 import { DIET, FOOD_CATEGORY_EMOJI, FOOD_CATEGORY_LABELS, foodEmoji, type DietNoteSeed } from "../domain/catalog";
-import { dietAlternatives, householdApproximation, householdLabel, mealKeyForTime } from "../domain/planning";
+import { dietAlternatives, householdApproximation, mealKeyForTime, shortHouseholdLabel } from "../domain/planning";
 import { Card, ChipPicker, SectionLabel, Screen } from "../ui/components";
 import { goBack } from "../ui/router";
 
@@ -10,7 +10,8 @@ function NoteRows(props: { notes: DietNoteSeed[]; emoji?: string }) {
       {props.notes.map((note) => {
         const approximation =
           note.grams !== undefined ? householdApproximation(note.grams, note.gramsPerTablespoon, note.gramsPerTeaspoon) : null;
-        const detail = [approximation ? householdLabel(approximation) : null, note.body ?? null].filter(Boolean).join(" · ");
+        // Solo la cantidad casera: la explicación larga del plan no cabe en una línea.
+        const detail = approximation ? `${shortHouseholdLabel(approximation)} (sal fina)` : null;
         const value = note.value === "" ? "—" : note.value;
         // Los valores largos van debajo del título en lugar de partir ambos en varias líneas.
         const stacked = value !== undefined && value.length > 14;
@@ -35,7 +36,7 @@ function NoteRows(props: { notes: DietNoteSeed[]; emoji?: string }) {
                 {value !== undefined ? <span class="mono strong nowrap">{value}</span> : null}
               </div>
             )}
-            {detail ? <p class="footnote">{detail}</p> : null}
+            {detail ? <p class="footnote one-line">{detail}</p> : null}
           </div>
         );
       })}
@@ -111,7 +112,7 @@ export function Diet() {
                       <div>
                         <div class="food">{alternative.text}</div>
                         {alternative.details.map((detail) => (
-                          <p class="footnote" key={detail}>
+                          <p class="footnote one-line" key={detail}>
                             {detail}
                           </p>
                         ))}
@@ -122,8 +123,8 @@ export function Diet() {
               </div>
             </section>
           ))}
-          <p class="footnote">
-            {meal.name} corresponde a «{meal.sourceLabel}» del plan original.
+          <p class="footnote one-line">
+            {meal.name} = «{meal.sourceLabel}» del plan
           </p>
         </>
       ) : null}
@@ -136,7 +137,7 @@ export function Diet() {
 
       <SectionLabel text="Suplementación · plan original" />
       <NoteRows notes={section("supplement")} emoji="💊" />
-      {supplementIntro ? <p class="footnote">{supplementIntro}</p> : null}
+      {supplementIntro ? <p class="footnote one-line">(*) opcional · el resto, por salud</p> : null}
 
       <SectionLabel text="Pautas añadidas" />
       <Card>
@@ -150,7 +151,7 @@ export function Diet() {
         ))}
       </Card>
 
-      <p class="footnote">{DIET.disclaimer}</p>
+      <p class="footnote one-line">Plan de DIETA.pdf · no es consejo médico</p>
       </div>
     </Screen>
   );

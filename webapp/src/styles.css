@@ -963,3 +963,10 @@ select:focus {
 .profile-screen {
   min-height: calc(100svh - env(safe-area-inset-bottom) - 24px);
 }
+
+/* Notas cortas de COMIDA: una sola línea; si aun así no cabe, se recorta con "…". */
+.one-line {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

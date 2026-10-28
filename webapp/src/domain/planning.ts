@@ -87,17 +87,30 @@ function componentText(food: FoodSeed): string {
   return food.quantityText ?? food.food;
 }
 
-function componentDetails(food: FoodSeed): string[] {
-  const lines: string[] = [];
-  if (food.condition) lines.push(food.condition);
-  if (food.note) lines.push(food.note);
-  if (food.grams !== undefined) {
-    const approximation = householdApproximation(food.grams, food.gramsPerTablespoon, food.gramsPerTeaspoon);
-    if (approximation) {
-      lines.push(`${householdLabel(approximation)} (aprox.)`);
-    }
-  }
-  return lines;
+/** Versiones cortas de las notas del plan para que quepan en una línea. */
+const SHORT_NOTES: Record<string, string> = {
+  "Si no comemos huevos": "Si no comes huevo",
+  "A poder, integral.": "Integral si puedes",
+  "Peso en crudo.": "En crudo",
+};
+
+function shortNote(text: string): string {
+  return SHORT_NOTES[text] ?? text.replace(/\.$/, "");
+}
+
+/** Cantidad casera sin adornos: "1,3 cda". */
+export function shortHouseholdLabel(approximation: HouseholdApproximation): string {
+  return householdLabel(approximation).replace(/^≈\s*/, "");
+}
+
+/** Condición, nota y cantidad casera en una sola línea: "Si no comes huevo 1,3 cda". */
+function componentDetail(food: FoodSeed): string | null {
+  const approximation = food.grams !== undefined ? householdApproximation(food.grams, food.gramsPerTablespoon, food.gramsPerTeaspoon) : null;
+  const amount = approximation ? shortHouseholdLabel(approximation) : null;
+  const notes = [food.condition, food.note].filter((item): item is string => Boolean(item)).map(shortNote);
+  if (food.condition && amount) return [`${shortNote(food.condition)} ${amount}`, ...notes.slice(1)].join(" · ");
+  const parts = [...notes, amount].filter((item): item is string => item !== null);
+  return parts.length > 0 ? parts.join(" · ") : null;
 }
 
 /** Cada alternativa puede tener varios componentes ("2 huevos + Claras · 100 g"). */
@@ -105,7 +118,8 @@ export function dietAlternatives(alternatives: readonly FoodSeed[][]): DietAlter
   return alternatives.map((components, index) => ({
     index,
     text: components.map(componentText).join(" + "),
-    details: components.flatMap(componentDetails),
+    // Todas las notas de la alternativa en una sola línea.
+    details: [components.map(componentDetail).filter((item): item is string => item !== null).join(" · ")].filter(Boolean),
   }));
 }
 
