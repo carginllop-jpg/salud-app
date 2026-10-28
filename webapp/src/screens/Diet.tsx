@@ -117,7 +117,6 @@ export function Diet() {
   const meal = DIET.meals.find((item) => item.key === mealKey);
   const today = new Date();
   const section = (name: string) => DIET.notes.filter((note) => note.section === name);
-  const supplementIntro = section("supplementInfo")[0]?.body;
   const route = { name: "diet" } as const;
   const index = DIET.meals.findIndex((item) => item.key === mealKey);
 
@@ -204,21 +203,13 @@ export function Diet() {
 
         <SectionLabel text="Suplementación · plan original" />
         <NoteRows notes={section("supplement")} emoji="💊" />
-        {supplementIntro ? <p class="footnote one-line">(*) opcional · el resto, por salud</p> : null}
 
         <SectionLabel text="Pautas añadidas" />
         <Card>
           {section("guideline").map((note) => (
             <p key={note.key}>{note.title}</p>
           ))}
-          {section("note").map((note) => (
-            <p key={note.key} class="strong">
-              ⚖ {note.title}
-            </p>
-          ))}
         </Card>
-
-        <p class="footnote one-line">Plan de DIETA.pdf · no es consejo médico</p>
       </div>
     </Screen>
   );

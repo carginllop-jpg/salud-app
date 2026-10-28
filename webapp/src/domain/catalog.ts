@@ -280,16 +280,28 @@ const FOOD_RENAMES: Record<string, string> = {
   "Carne roja / pescado azul": "Ternera / Cerdo / Salmón",
 };
 
+/** Pautas añadidas, más cortas que en el plan original. */
+const GUIDELINE_TITLES: Record<string, string> = {
+  "guideline.salsas": "Salsas sin kcal, con moderación.",
+  "guideline.carne-roja": "Carne roja, mínimo 3 veces por semana.",
+  "guideline.huevo": "Mínimo 1 huevo entero al día.",
+  "guideline.cafe-te": "Café y té libres, sin azúcar ni leche.",
+  "guideline.sal": "Sal en todas las comidas.",
+  "guideline.mantequilla-frutos-secos": "Crema de frutos secos en vez de enteros, sin azúcar ni aceite.",
+};
+
 /** Verduras de hoja verde y similares que se muestran como opciones debajo. */
 export const GREEN_VEGETABLE_OPTIONS = "Espinaca, brócoli, judía verde, calabacín…";
 
 /**
  * Añadidos del usuario al plan original (el JSON lo comparte la app nativa y no se toca):
- * kiwi, plátano y sandía o melón (en temporada) como fruta alternativa, y opciones de verdura de hoja verde.
+ * kiwi, plátano y sandía o melón (en temporada) como fruta alternativa, opciones de verdura de hoja verde
+ * y pautas más cortas.
  */
 function withUserAdditions(plan: DietPlan): DietPlan {
   return {
     ...plan,
+    notes: plan.notes.map((note) => (GUIDELINE_TITLES[note.key] ? { ...note, title: GUIDELINE_TITLES[note.key]! } : note)),
     meals: plan.meals.map((meal) => ({
       ...meal,
       categories: meal.categories.map((category) => {
