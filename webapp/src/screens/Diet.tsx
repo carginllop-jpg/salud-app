@@ -1,6 +1,6 @@
 import { useState } from "preact/hooks";
 import { DIET, FOOD_CATEGORY_EMOJI, FOOD_CATEGORY_LABELS, foodEmoji, type DietNoteSeed } from "../domain/catalog";
-import { dietAlternatives, householdApproximation, householdLabel } from "../domain/planning";
+import { dietAlternatives, householdApproximation, householdLabel, mealKeyForTime } from "../domain/planning";
 import { Card, ChipPicker, SectionLabel, Screen } from "../ui/components";
 import { goBack } from "../ui/router";
 
@@ -44,7 +44,11 @@ function NoteRows(props: { notes: DietNoteSeed[]; emoji?: string }) {
 }
 
 export function Diet() {
-  const [mealKey, setMealKey] = useState(DIET.meals[0]?.key ?? "");
+  // Se abre en la comida que toca según la hora.
+  const [mealKey, setMealKey] = useState(() => {
+    const current = mealKeyForTime(new Date());
+    return DIET.meals.some((meal) => meal.key === current) ? current : (DIET.meals[0]?.key ?? "");
+  });
   const meal = DIET.meals.find((item) => item.key === mealKey);
   const section = (name: string) => DIET.notes.filter((note) => note.section === name);
   const supplementIntro = section("supplementInfo")[0]?.body;

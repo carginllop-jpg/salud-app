@@ -3,7 +3,7 @@ import { DIET, TRAINING, weekPlan, workoutByKey } from "../src/domain/catalog";
 import { formatLongDay } from "../src/domain/dates";
 import { buildSchedule } from "../src/domain/schedule";
 import { parseDecimal, parseInteger, toKilograms } from "../src/domain/numbers";
-import { dietAlternatives, householdApproximation, householdLabel, suggestedWorkoutKey, targetSummary } from "../src/domain/planning";
+import { dietAlternatives, householdApproximation, householdLabel, mealKeyForTime, suggestedWorkoutKey, targetSummary } from "../src/domain/planning";
 import {
   bestEstimatedOneRepMax,
   bestWeightForMovement,
@@ -227,5 +227,21 @@ describe("semana dinámica", () => {
     const schedule = buildSchedule(day(28), pattern, [done(26, push!), done(27, pull!)], torso!);
     expect(schedule.map((item) => item.workoutKey)).toEqual([push, pull, torso, null, null, push, pull]);
     expect(schedule[2]?.status).toBe("today");
+  });
+});
+
+describe("comida según la hora", () => {
+  const at = (hour: number, minute = 0) => mealKeyForTime(new Date(2026, 9, 28, hour, minute));
+  it("desayuno de 0 a 12, comida a 16, merienda a 19 y cena hasta medianoche", () => {
+    expect([at(0), at(11, 59), at(12), at(15, 59), at(16), at(18, 59), at(19), at(23, 59)]).toEqual([
+      "desayuno",
+      "desayuno",
+      "comida",
+      "comida",
+      "merienda",
+      "merienda",
+      "cena",
+      "cena",
+    ]);
   });
 });

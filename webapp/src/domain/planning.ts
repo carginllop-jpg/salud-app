@@ -108,3 +108,12 @@ export function dietAlternatives(alternatives: readonly FoodSeed[][]): DietAlter
     details: components.flatMap(componentDetails),
   }));
 }
+
+/** Comida que toca según la hora: desayuno hasta las 12, comida hasta las 16, merienda hasta las 19 y cena hasta medianoche. */
+export function mealKeyForTime(date: Date): "desayuno" | "comida" | "merienda" | "cena" {
+  const hour = date.getHours();
+  if (hour < 12) return "desayuno";
+  if (hour < 16) return "comida";
+  if (hour < 19) return "merienda";
+  return "cena";
+}

@@ -239,3 +239,11 @@ test("funciona sin conexión después de la primera visita", async ({ page, cont
   await expect(page.getByTestId("day-1")).toBeVisible();
   await context.setOffline(false);
 });
+
+test("COMIDA se abre en la comida que toca según la hora", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 9, 26, 17, 30));
+  await page.goto("./");
+  await chooseProfile(page, "cristian");
+  await page.getByTestId("tile-diet").click();
+  await expect(page.getByTestId("meal-merienda")).toHaveAttribute("aria-checked", "true");
+});
