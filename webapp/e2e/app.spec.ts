@@ -174,6 +174,10 @@ test("peso y grasa por perfil, sin mezclar datos", async ({ page }) => {
   await page.getByTestId("today-fat").fill("17");
   await page.getByTestId("save-today").click();
   await expect(page.getByTestId("save-today")).toHaveText("Guardado ✓");
+  // Los campos se vacían y lo registrado se ve junto a «ESTA SEMANA».
+  await expect(page.getByTestId("today-weight")).toHaveValue("");
+  await expect(page.getByTestId("today-fat")).toHaveValue("");
+  await expect(page.getByTestId("week-metric")).toHaveText("88,4 kg17 %");
   await expect(page.getByTestId("save-today")).toHaveClass(/button-saved/);
   await expect(page.getByTestId("save-today")).toHaveText("Guardar medición de la semana", { timeout: 6_000 });
   await expect(page.getByTestId("metric-2026-10-26")).toContainText("88,4");

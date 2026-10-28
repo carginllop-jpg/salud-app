@@ -164,8 +164,9 @@ const SAVE_FEEDBACK_MS = 4_000;
 function TodayEntry(props: { store: SaludStore; profile: Profile; unit: WeightUnit }) {
   const today = dayKey(new Date());
   const existing = props.store.metricForWeek(props.profile.id, today);
-  const [weight, setWeight] = useState(existing ? editableNumber(fromKilograms(existing.weightKg, props.unit), 2) : "");
-  const [fat, setFat] = useState(existing?.bodyFatPercent != null ? editableNumber(existing.bodyFatPercent, 2) : "");
+  // Los campos empiezan vacíos y se vacían al guardar; lo registrado esta semana se ve junto al título.
+  const [weight, setWeight] = useState("");
+  const [fat, setFat] = useState("");
   // Sin texto debajo: el propio botón dice si se ha guardado o qué falla.
   const [feedback, setFeedback] = useState<{ kind: "saved" } | { kind: "error"; text: string } | null>(null);
 
@@ -189,6 +190,8 @@ function TodayEntry(props: { store: SaludStore; profile: Profile; unit: WeightUn
     try {
       void props.store.saveMetric(props.profile.id, today, toKilograms(parsedWeight, props.unit), parsedFat);
       setFeedback({ kind: "saved" });
+      setWeight("");
+      setFat("");
     } catch (error) {
       setFeedback({ kind: "error", text: error instanceof Error ? error.message : String(error) });
     }
@@ -196,7 +199,15 @@ function TodayEntry(props: { store: SaludStore; profile: Profile; unit: WeightUn
 
   return (
     <>
-      <SectionLabel text="Esta semana" dot />
+      <div class="row-between">
+        <SectionLabel text="Esta semana" dot />
+        {existing ? (
+          <span class="week-metric mono strong" data-testid="week-metric">
+            {formatNumber(round(fromKilograms(existing.weightKg, props.unit), 1), 1)} {props.unit}
+            {existing.bodyFatPercent !== null ? <span class="week-metric-fat">{formatNumber(existing.bodyFatPercent, 1)} %</span> : null}
+          </span>
+        ) : null}
+      </div>
       <Card>
         <div class="two-columns">
           <label class="field">

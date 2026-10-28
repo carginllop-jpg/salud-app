@@ -392,6 +392,16 @@ p {
   color: var(--on-accent);
 }
 
+/* Junto a «ESTA SEMANA»: lo ya registrado, p. ej. «76 kg   10 %». */
+.week-metric {
+  font-size: 0.95em;
+  white-space: nowrap;
+}
+
+.week-metric-fat {
+  margin-left: 1.2em;
+}
+
 /* Botón de guardar: verde 4 segundos al guardar; si algo falla, el aviso va en el propio botón. */
 .button-saved {
   background: var(--ok);
