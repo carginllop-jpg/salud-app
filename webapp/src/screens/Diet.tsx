@@ -149,6 +149,7 @@ export function Diet() {
           options={DIET.meals.map((item) => ({ id: item.key, label: item.name }))}
           value={mealKey}
           onChange={selectMeal}
+          variant="outline"
           testId="meal"
         />
       }

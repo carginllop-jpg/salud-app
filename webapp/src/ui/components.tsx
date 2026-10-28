@@ -203,9 +203,11 @@ export function ChipPicker<T extends string>(props: {
   onChange: (value: T) => void;
   label: string;
   testId?: string;
+  /** «outline»: la opción elegida se rodea y se escribe en el color de los detalles, sin rellenar el fondo. */
+  variant?: "outline";
 }) {
   return (
-    <div class="chips" role="radiogroup" aria-label={props.label}>
+    <div class={`chips${props.variant === "outline" ? " chips-outline" : ""}`} role="radiogroup" aria-label={props.label}>
       {props.options.map((option) => (
         <button
           key={option.id}

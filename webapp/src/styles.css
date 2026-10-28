@@ -439,6 +439,20 @@ p {
   color: var(--on-accent);
 }
 
+/* Selector de comidas: la elegida, rodeada y en el color de los detalles; el resto, en gris normal. */
+.chips-outline .chip {
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.chips-outline .chip-selected {
+  background: transparent;
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  color: var(--accent);
+  font-weight: 800;
+}
+
 /* ---- Formularios ---- */
 
 .field {
