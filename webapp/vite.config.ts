@@ -44,7 +44,13 @@ const CACHE = "salud-" + VERSION;
 const FILES = ${JSON.stringify(files)};
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES)));
+  // cache: "reload" evita la caché HTTP: si no, podría guardarse un index.html anterior que apunta
+  // a archivos que ya no existen y la app se quedaría en blanco.
+  event.waitUntil(
+    caches.open(CACHE)
+      .then((cache) => cache.addAll(FILES.map((file) => new Request(file, { cache: "reload" }))))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener("activate", (event) => {
@@ -65,8 +71,12 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   if (request.mode === "navigate") {
+    // Con conexión, siempre el index.html publicado; sin conexión, el guardado.
+    const index = new URL("./", self.location).href;
     event.respondWith(
-      caches.match(new URL("./", self.location).href).then((cached) => cached || fetch(request))
+      fetch(index, { cache: "no-store" })
+        .then((response) => (response.ok ? response : caches.match(index).then((cached) => cached || response)))
+        .catch(() => caches.match(index).then((cached) => cached || Response.error()))
     );
     return;
   }

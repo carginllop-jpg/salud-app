@@ -329,7 +329,6 @@ export interface FruitSwap {
 export const DESSERT_FRUIT_SWAPS: FruitSwap[] = [
   { food: "Fresas", grams: 80, portion: "5–6 fresas", note: "la más parecida" },
   { food: "Kiwi", grams: 40, portion: "½ kiwi", note: "buena fibra" },
-  { food: "Mandarina", grams: 50, portion: "1 pequeña", note: "similar" },
   { food: "Sandía o melón", grams: 70, portion: "1 tajada fina", note: "menos fibra, sacia menos" },
   { food: "Manzana o pera", grams: 45, portion: "¼ pieza", note: "algo menos de fibra" },
   { food: "Piña", grams: 45, portion: "1 rodaja fina", note: "poca fibra" },
@@ -358,7 +357,6 @@ const FOOD_EMOJI: [RegExp, string][] = [
   [/kiwi/i, "🥝"],
   [/plátano/i, "🍌"],
   [/fresa/i, "🍓"],
-  [/mandarina/i, "🍊"],
   [/sandía|melón/i, "🍉"],
   [/piña/i, "🍍"],
   [/hoja verde|verdura/i, "🥬"],

@@ -279,7 +279,6 @@ describe("postre", () => {
     const carbsPer100: Record<string, number> = {
       Fresas: 6,
       Kiwi: 12,
-      Mandarina: 10.5,
       "Sandía o melón": 7.5,
       "Manzana o pera": 11.5,
       Piña: 11.5,
