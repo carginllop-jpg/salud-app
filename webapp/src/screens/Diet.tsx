@@ -7,6 +7,7 @@ import {
   foodEmoji,
   inSeason,
   seasonalAlternatives,
+  supplementsForMeal,
   type DietNoteSeed,
 } from "../domain/catalog";
 import { dietAlternatives, householdApproximation, mealKeyForTime, shortHouseholdLabel } from "../domain/planning";
@@ -202,7 +203,7 @@ export function Diet() {
         <NoteRows notes={section("hydration")} />
 
         <SectionLabel text="Suplementación · plan original" />
-        <NoteRows notes={section("supplement")} emoji="💊" />
+        <NoteRows notes={supplementsForMeal(mealKey)} emoji="💊" />
 
         <SectionLabel text="Pautas añadidas" />
         <Card>

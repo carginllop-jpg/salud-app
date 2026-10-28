@@ -286,7 +286,7 @@ const FOOD_RENAMES: Record<string, string> = {
   "Carne roja / pescado azul": "Ternera / Cerdo / Salmón",
 };
 
-/** Títulos más cortos que en el plan original: pautas añadidas y tomas de suplementos. */
+/** Pautas añadidas, más cortas que en el plan original. */
 const NOTE_TITLES: Record<string, string> = {
   "guideline.salsas": "Salsas sin kcal, con moderación.",
   "guideline.carne-roja": "Carne roja, mínimo 3 veces por semana.",
@@ -294,9 +294,14 @@ const NOTE_TITLES: Record<string, string> = {
   "guideline.cafe-te": "Café y té libres, sin azúcar ni leche.",
   "guideline.sal": "Sal en todas las comidas.",
   "guideline.mantequilla-frutos-secos": "Crema de frutos secos en vez de enteros, sin azúcar ni aceite.",
-  "supplement.comida-1": "Desayuno",
-  "supplement.comida-2": "Comida",
-  "supplement.comida-4": "Cena",
+};
+
+/** Comida a la que va cada toma de suplementos; las demás (post entreno) salen en todas. */
+const SUPPLEMENT_MEALS: Record<string, string> = {
+  "supplement.comida-1": "desayuno",
+  "supplement.comida-2": "comida",
+  "supplement.comida-3": "merienda",
+  "supplement.comida-4": "cena",
 };
 
 /** Suplementos que no se muestran: tomas sin nada y el agua intraentreno, que ya está en Hidratación. */
@@ -352,6 +357,21 @@ function withUserAdditions(plan: DietPlan): DietPlan {
 }
 
 export const DIET: DietPlan = withUserAdditions(dietJson as DietPlan);
+
+/**
+ * Suplementos de una comida: su toma, sin título porque ya se está en esa comida,
+ * y las que no dependen de la comida (post entreno).
+ */
+export function supplementsForMeal(mealKey: string, plan: DietPlan = DIET): DietNoteSeed[] {
+  return plan.notes
+    .filter((note) => note.section === "supplement")
+    .filter((note) => (SUPPLEMENT_MEALS[note.key] ?? mealKey) === mealKey)
+    .map((note): DietNoteSeed => {
+      if (!SUPPLEMENT_MEALS[note.key]) return note;
+      const { value: _value, ...rest } = note;
+      return { ...rest, title: note.value ?? note.title };
+    });
+}
 
 /** Componentes del postre a partir del texto del plan ("150 g kéfir + 70 g frutos rojos + …"). */
 export function dessertComponents(plan: DietPlan = DIET): { food: string; grams: number }[] {

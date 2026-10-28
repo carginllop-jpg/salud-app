@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DESSERT_FRUIT_SWAPS, DIET, dessertComponents, foodEmoji, inSeason, seasonalAlternatives, TRAINING, weekPlan, workoutByKey } from "../src/domain/catalog";
+import { DESSERT_FRUIT_SWAPS, DIET, dessertComponents, foodEmoji, inSeason, seasonalAlternatives, supplementsForMeal, TRAINING, weekPlan, workoutByKey } from "../src/domain/catalog";
 import { formatLongDay } from "../src/domain/dates";
 import { buildSchedule } from "../src/domain/schedule";
 import { parseDecimal, parseInteger, toKilograms } from "../src/domain/numbers";
@@ -357,13 +357,11 @@ describe("nombres de alimentos", () => {
 });
 
 describe("suplementación", () => {
-  it("solo muestra tomas con valor, con el nombre de la comida y sin el agua intraentreno", () => {
-    const supplements = DIET.notes.filter((note) => note.section === "supplement");
-    expect(supplements.map((note) => `${note.title}: ${note.value}`)).toEqual([
-      "Desayuno: 1 g omega 3 + 4000 UI vit D",
-      "Comida: 1 g omega 3",
-      "Cena: 1 g omega 3",
-      "Post entreno: 5 g creatina",
-    ]);
+  it("cada comida muestra solo su toma, sin título, y post entreno en todas; sin tomas vacías ni agua intraentreno", () => {
+    const rows = (meal: string) => supplementsForMeal(meal).map((note) => (note.value ? `${note.title}: ${note.value}` : note.title));
+    expect(rows("desayuno")).toEqual(["1 g omega 3 + 4000 UI vit D", "Post entreno: 5 g creatina"]);
+    expect(rows("comida")).toEqual(["1 g omega 3", "Post entreno: 5 g creatina"]);
+    expect(rows("merienda")).toEqual(["Post entreno: 5 g creatina"]);
+    expect(rows("cena")).toEqual(["1 g omega 3", "Post entreno: 5 g creatina"]);
   });
 });
