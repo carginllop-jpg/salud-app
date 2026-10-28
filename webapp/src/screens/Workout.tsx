@@ -1,5 +1,5 @@
 import type { TargetedFocusEvent } from "preact";
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { exercisePhoto, exerciseTips, INTENSITY_LABELS, MUSCLE_GROUP_LABELS, workoutByKey, type ExerciseTemplate } from "../domain/catalog";
 import { formatLongDay } from "../domain/dates";
 import { editableNumber, fromKilograms, parseDecimal, parseInteger, round, toKilograms } from "../domain/numbers";
@@ -323,6 +323,18 @@ function ExerciseInfo(props: { exercise: ExerciseTemplate; onClose: () => void }
     ...exerciseTips(exercise.key),
   ];
   const [photoLoaded, setPhotoLoaded] = useState(false);
+  // El gesto de volver de iOS (desde el borde) retrocede en el historial: con una entrada propia, solo cierra
+  // esta hoja y deja en la sesión. Al cerrarla de otra forma se quita esa entrada.
+  useEffect(() => {
+    history.pushState({ exerciseInfo: true }, "");
+    const onPop = () => props.onClose();
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  const close = () => {
+    if ((history.state as { exerciseInfo?: boolean } | null)?.exerciseInfo) history.back();
+    else props.onClose();
+  };
   // Deslizar a la derecha (volver) cierra la hoja y deja en el entrenamiento, sin salir a ENTRENE.
   const [swipeStart, setSwipeStart] = useState<{ x: number; y: number } | null>(null);
   const endSwipe = (x: number, y: number) => {
@@ -330,7 +342,7 @@ function ExerciseInfo(props: { exercise: ExerciseTemplate; onClose: () => void }
     const dx = x - swipeStart.x;
     const dy = Math.abs(y - swipeStart.y);
     setSwipeStart(null);
-    if (dx > 70 && dx > dy * 1.5) props.onClose();
+    if (dx > 70 && dx > dy * 1.5) close();
   };
   return (
     <div
@@ -338,7 +350,7 @@ function ExerciseInfo(props: { exercise: ExerciseTemplate; onClose: () => void }
       role="dialog"
       aria-modal="true"
       aria-label={exercise.name}
-      onClick={props.onClose}
+      onClick={close}
       onPointerDown={(event) => setSwipeStart({ x: event.clientX, y: event.clientY })}
       onPointerUp={(event) => endSwipe(event.clientX, event.clientY)}
       onPointerCancel={() => setSwipeStart(null)}
@@ -378,7 +390,7 @@ function ExerciseInfo(props: { exercise: ExerciseTemplate; onClose: () => void }
             ))}
           </ul>
         ) : null}
-        <button class="secondary-button" onClick={props.onClose}>
+        <button class="secondary-button" onClick={close}>
           Cerrar
         </button>
       </div>

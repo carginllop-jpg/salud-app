@@ -159,6 +159,13 @@ test("volver atrás desde la «i» cierra la hoja y deja en el entrenamiento", a
   await swipe(page, "right");
   await expect(page.getByTestId("exercise-info")).toHaveCount(0);
   await expect(page.getByTestId("weight-0-1")).toBeVisible();
+  // El gesto de volver del sistema (desde el borde, en iOS) también cierra solo la hoja.
+  await page.getByTestId("info-0").click();
+  await expect(page.getByTestId("exercise-info")).toBeVisible();
+  await page.evaluate(() => history.back());
+  await expect(page.getByTestId("exercise-info")).toHaveCount(0);
+  await expect(page.getByTestId("weight-0-1")).toBeVisible();
+  await expect(page).toHaveURL(/#\/workout\//);
 });
 
 test("ACABADO sin series anotadas o con una a medias muestra el motivo", async ({ page }) => {
