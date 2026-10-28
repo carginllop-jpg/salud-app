@@ -1003,3 +1003,14 @@ a {
 .food-line .portion {
   margin-left: 0;
 }
+
+/* Gráfica de inicio: total levantado por semana en focas, con el emoji del perfil al final. */
+.home-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.trend-emoji {
+  font-size: 20px;
+}

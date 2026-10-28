@@ -1,7 +1,9 @@
 import { DIET, workoutByKey } from "../domain/catalog";
 import { mealKeyForTime } from "../domain/planning";
-import { formatWeight } from "../domain/numbers";
+import { formatNumber, formatWeight } from "../domain/numbers";
+import { periodStart, seals, weeklyTotalVolume } from "../domain/progress";
 import type { Profile } from "../domain/types";
+import { TrendChart } from "../ui/charts";
 import { useStore } from "../ui/context";
 import { SectionLabel, Screen, Tile } from "../ui/components";
 import { navigate } from "../ui/router";
@@ -35,6 +37,7 @@ export function Home(props: { profile: Profile }) {
           <span aria-hidden="true">{props.profile.emoji}</span>
         </div>
       </div>
+      <WeeklySeals profile={props.profile} />
       <InstallHint />
       <div class="home-bottom">
       {metricDue ? (
@@ -65,5 +68,32 @@ export function Home(props: { profile: Profile }) {
       </p>
       </div>
     </Screen>
+  );
+}
+
+const CHART_WEEKS = 12;
+
+/** Total levantado por semana, en focas, de las últimas 12 semanas. */
+function WeeklySeals(props: { profile: Profile }) {
+  const store = useStore();
+  const now = new Date();
+  const sealKg = store.settings.sealEquivalentKg;
+  const records = store.progressRecords(props.profile.id, periodStart("3m", now));
+  const points = weeklyTotalVolume(records, now, CHART_WEEKS).map((point) => ({ date: point.date, value: seals(point.value, sealKg) ?? 0 }));
+  const last = points.at(-1);
+  return (
+    <section class="home-chart" data-testid="weekly-seals">
+      <div class="row-between">
+        <span class="section-label">LEVANTADO / SEMANA</span>
+        <span class="mono small strong" data-testid="weekly-seals-value">
+          {last ? `${formatNumber(last.value, 1)} focas` : ""}
+        </span>
+      </div>
+      {points.length > 0 ? (
+        <TrendChart points={points} label="Peso total levantado por semana, en focas" emoji={props.profile.emoji} />
+      ) : (
+        <p class="footnote">Termina un entrenamiento para ver aquí tu evolución en focas.</p>
+      )}
+    </section>
   );
 }

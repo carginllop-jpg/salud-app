@@ -103,3 +103,37 @@ export function BarChart(props: { points: ChartPoint[]; label: string; accent?: 
     </svg>
   );
 }
+
+/**
+ * Evolución semanal con el emoji del perfil (🐀 o 🦭) sobre el último valor y una línea con los
+ * anteriores. Puntos equiespaciados: una semana por punto.
+ */
+export function TrendChart(props: { points: ChartPoint[]; label: string; emoji: string; height?: number; digits?: number }) {
+  const height = props.height ?? 130;
+  const digits = props.digits ?? 1;
+  const points = props.points;
+  const first = points[0];
+  const last = points[points.length - 1];
+  if (!first || !last) return null;
+  const [, max] = yRange(points.map((point) => point.value), true);
+  const top = PADDING.top + 14;
+  const plotWidth = WIDTH - PADDING.left - PADDING.right - 12;
+  const plotHeight = height - top - PADDING.bottom;
+  const x = (index: number) => PADDING.left + (points.length === 1 ? plotWidth : (index / (points.length - 1)) * plotWidth);
+  const y = (value: number) => top + (1 - value / max) * plotHeight;
+  const path = points.map((point, index) => `${index === 0 ? "M" : "L"}${x(index).toFixed(1)},${y(point.value).toFixed(1)}`).join(" ");
+  const lastX = x(points.length - 1);
+  const lastY = y(last.value);
+  return (
+    <svg class="chart chart-accent trend-chart" viewBox={`0 0 ${WIDTH} ${height}`} role="img" aria-label={describe(points, props.label, digits)}>
+      <Axis min={0} max={max} height={height} first={first.date} last={last.date} digits={digits} />
+      <path class="chart-line" d={path} />
+      {points.slice(0, -1).map((point, index) => (
+        <circle class="chart-dot" cx={x(index)} cy={y(point.value)} r={2.5} />
+      ))}
+      <text class="trend-emoji" x={lastX} y={lastY} text-anchor="middle" dominant-baseline="central">
+        {props.emoji}
+      </text>
+    </svg>
+  );
+}

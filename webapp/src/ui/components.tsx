@@ -5,6 +5,8 @@ import { goBack, type Route } from "./router";
 const SWIPE_MIN_DISTANCE = 70;
 /** A partir de este desplazamiento horizontal el gesto se considera de navegación. */
 const SWIPE_LOCK_DISTANCE = 10;
+/** Un gesto que empieza a menos de esta distancia del borde izquierdo es «volver atrás». */
+export const EDGE_WIDTH = 28;
 
 /** Los gestos que empiezan en campos de texto o en filas que se desplazan a los lados no navegan. */
 function ignoresSwipe(target: EventTarget | null): boolean {
@@ -17,7 +19,9 @@ function ignoresSwipe(target: EventTarget | null): boolean {
 /**
  * Pantalla sin barra superior. Se navega deslizando: a la derecha vuelve atrás (o lo que indique
  * `onSwipeRight`) y a la izquierda ejecuta `onSwipeLeft`. Para VoiceOver hay botones equivalentes
- * visualmente ocultos.
+ * visualmente ocultos. Con `edgeBack`, deslizar desde el borde izquierdo siempre vuelve atrás y
+ * el resto de gestos quedan para la vista (p. ej. cambiar de comida); con `dragContent`, el
+ * contenido sigue al dedo mientras se arrastra.
  */
 export function Screen(props: {
   title: string;
@@ -31,10 +35,15 @@ export function Screen(props: {
   /** Contenido que se queda fijo arriba al hacer scroll. */
   subheader?: ComponentChildren;
   contentClass?: string;
+  edgeBack?: boolean;
+  dragContent?: boolean;
   children: ComponentChildren;
 }) {
   const start = useRef<{ x: number; y: number } | null>(null);
   const screen = useRef<HTMLDivElement>(null);
+  const main = useRef<HTMLElement>(null);
+  const dragContent = props.dragContent === true;
+  const edgeBack = props.edgeBack === true;
 
   // En cuanto el gesto es claramente horizontal se bloquea el scroll vertical de iOS. Si no, iOS
   // arranca un scroll con inercia y el primer toque en la pantalla nueva solo sirve para frenarlo.
@@ -51,19 +60,35 @@ export function Screen(props: {
     const onMove = (event: TouchEvent) => {
       const touch = event.touches[0];
       if (!origin || !touch) return;
-      const dx = Math.abs(touch.clientX - origin.x);
+      const dx = touch.clientX - origin.x;
       const dy = Math.abs(touch.clientY - origin.y);
-      if (!horizontal && dx > SWIPE_LOCK_DISTANCE && dx > dy * 1.5) horizontal = true;
-      if (horizontal && event.cancelable) event.preventDefault();
+      if (!horizontal && Math.abs(dx) > SWIPE_LOCK_DISTANCE && Math.abs(dx) > dy * 1.5) horizontal = true;
+      if (!horizontal) return;
+      if (event.cancelable) event.preventDefault();
+      // El contenido acompaña al dedo (salvo al volver desde el borde).
+      if (dragContent && main.current && !(edgeBack && origin.x <= EDGE_WIDTH)) {
+        main.current.style.transition = "none";
+        main.current.style.transform = `translateX(${dx * 0.6}px)`;
+      }
+    };
+    const onEnd = () => {
+      if (!main.current || !main.current.style.transform) return;
+      main.current.style.transition = "transform 0.18s ease-out";
+      main.current.style.transform = "";
     };
     element.addEventListener("touchstart", onStart, { passive: true });
     element.addEventListener("touchmove", onMove, { passive: false });
+    element.addEventListener("touchend", onEnd, { passive: true });
+    element.addEventListener("touchcancel", onEnd, { passive: true });
     return () => {
       element.removeEventListener("touchstart", onStart);
       element.removeEventListener("touchmove", onMove);
+      element.removeEventListener("touchend", onEnd);
+      element.removeEventListener("touchcancel", onEnd);
     };
-  }, []);
-  const right = props.onSwipeRight ?? (props.route ? () => goBack(props.route!) : undefined);
+  }, [dragContent, edgeBack]);
+  const back = props.route ? () => goBack(props.route!) : undefined;
+  const right = props.onSwipeRight ?? back;
   const left = props.onSwipeLeft;
 
   const end = (x: number, y: number) => {
@@ -73,7 +98,8 @@ export function Screen(props: {
     const dx = x - origin.x;
     const dy = y - origin.y;
     if (Math.abs(dx) < SWIPE_MIN_DISTANCE || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-    if (dx > 0) right?.();
+    if (dx > 0 && edgeBack && origin.x <= EDGE_WIDTH) back?.();
+    else if (dx > 0) right?.();
     else left?.();
   };
 
@@ -94,6 +120,11 @@ export function Screen(props: {
         {props.subheader ? <div class="subheader">{props.subheader}</div> : null}
       </header>
       <nav class="sr-only" aria-label="Navegación">
+        {edgeBack && back ? (
+          <button onClick={back} data-testid="nav-back">
+            Volver
+          </button>
+        ) : null}
         {right ? (
           <button onClick={right} data-testid="nav-right">
             {props.swipeRightLabel ?? "Volver"}
@@ -105,7 +136,7 @@ export function Screen(props: {
           </button>
         ) : null}
       </nav>
-      <main class={`content${props.contentClass ? ` ${props.contentClass}` : ""}`}>
+      <main ref={main} class={`content${props.contentClass ? ` ${props.contentClass}` : ""}`}>
         {props.hideTitle ? null : <h1 class="page-title">{props.title}</h1>}
         {props.children}
       </main>

@@ -13,6 +13,7 @@ import {
   sessionVolumes,
   strengthSeries,
   volume,
+  weeklyTotalVolume,
   weeklyVolume,
   type ProgressRecord,
 } from "../src/domain/progress";
@@ -309,5 +310,34 @@ describe("fruta de desayuno y merienda", () => {
       expect(food.portion, food.food).toBeTruthy();
       expect(Math.abs((food.grams! * carbsPer100[food.food]!) / 100 - 10), food.food).toBeLessThanOrEqual(1.1);
     }
+  });
+});
+
+describe("total semanal", () => {
+  const record = (date: Date, weightKg: number, reps: number) => ({
+    sessionId: date.toISOString(),
+    sessionDate: date,
+    movementKey: "m",
+    exerciseName: "E",
+    muscleGroup: "pecho" as const,
+    weightKg,
+    reps,
+    isRestPause: false,
+    usedAlternative: false,
+  });
+
+  it("suma peso × reps por semana, rellena con 0 y empieza en la primera semana con datos", () => {
+    const today = new Date(2026, 9, 28, 10);
+    const points = weeklyTotalVolume(
+      [record(new Date(2026, 9, 13, 18), 100, 10), record(new Date(2026, 9, 15, 18), 50, 10), record(new Date(2026, 9, 27, 18), 80, 5)],
+      today,
+      12,
+    );
+    expect(points.map((point) => point.value)).toEqual([1500, 0, 400]);
+    expect(points.at(-1)?.date.getDate()).toBe(26);
+  });
+
+  it("sin entrenamientos no hay puntos", () => {
+    expect(weeklyTotalVolume([], new Date(2026, 9, 28), 12)).toEqual([]);
   });
 });

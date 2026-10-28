@@ -149,3 +149,21 @@ export function trainedGroups(records: readonly ProgressRecord[]): MuscleGroup[]
   const present = new Set(records.map((record) => record.muscleGroup));
   return MUSCLE_GROUPS.filter((group) => present.has(group));
 }
+
+/**
+ * Volumen total (Σ peso × reps) de cada una de las últimas `weeks` semanas, de lunes a domingo,
+ * terminando en la semana de `today`. Las semanas sin entrenar valen 0; se omiten las del
+ * principio si aún no había datos.
+ */
+export function weeklyTotalVolume(records: readonly ProgressRecord[], today: Date, weeks = 12): ChartPoint[] {
+  const current = startOfWeek(today);
+  const totals = new Map<number, number>();
+  for (const [time, sets] of groupBy(records, (record) => startOfWeek(record.sessionDate).getTime())) totals.set(time, volume(sets));
+  const points = Array.from({ length: weeks }, (_, index) => {
+    const date = new Date(current);
+    date.setDate(date.getDate() - 7 * (weeks - 1 - index));
+    return { date, value: totals.get(date.getTime()) ?? 0 };
+  });
+  const firstWithData = points.findIndex((point) => point.value > 0);
+  return firstWithData < 0 ? [] : points.slice(firstWithData);
+}

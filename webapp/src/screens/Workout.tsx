@@ -16,10 +16,28 @@ interface RowText {
 }
 
 const EMPTY_ROW: RowText = { weight: "", reps: "" };
+
+/** Versiones cortas de las notas del plan, para que quepan en una línea. */
+const SHORT_EXERCISE_NOTES: Record<string, string> = {
+  "Realizamos parciales cuando lleguemos al fallo, máxima intensidad.": "Parciales al llegar al fallo, a tope",
+  "Realizamos parciales en estiramiento cuando lleguemos al fallo, máxima intensidad.": "Parciales en estiramiento al fallo, a tope",
+  "RIR 0 (fallo).": "Al fallo (RIR 0)",
+  "Trabajo pesado y analítico.": "Pesado y analítico",
+};
 const rowKey = (exerciseKey: string, setNumber: number) => `${exerciseKey}|${setNumber}`;
 
+/**
+ * Textos iniciales de cada serie: lo ya anotado en esta sesión y, si no hay nada, las repeticiones
+ * de la última vez, para no tener que escribirlas si se repite lo mismo. Solo se guardan al anotar el peso.
+ */
 function initialTexts(store: SaludStore, session: Session, unit: WeightUnit): Record<string, RowText> {
   const texts: Record<string, RowText> = {};
+  for (const exercise of workoutByKey(session.workoutKey)?.exercises ?? []) {
+    const usedAlternative = store.exerciseLog(session.id, exercise.key)?.usedAlternative ?? false;
+    for (const set of store.previousSets(session.profileId, exercise.key, usedAlternative, session.id)) {
+      if (set.reps !== null) texts[rowKey(exercise.key, set.setNumber)] = { weight: "", reps: String(set.reps) };
+    }
+  }
   for (const set of store.setsForSession(session.id)) {
     texts[rowKey(set.exerciseKey, set.setNumber)] = {
       weight: set.weightKg === null ? "" : editableNumber(fromKilograms(set.weightKg, unit)),
@@ -171,7 +189,10 @@ function ExerciseCard(props: {
       <div class="muted mono small">
         {MUSCLE_GROUP_LABELS[exercise.muscleGroup].toUpperCase()} · {targetSummary(exercise.targets)}
       </div>
-      {exercise.notes ? <p class="note">ⓘ {exercise.notes}</p> : null}
+      {/* La nota de dolor ya la explica la casilla de la alternativa. */}
+      {exercise.notes && !(exercise.painAlternative && exercise.notes.toLowerCase().includes(exercise.painAlternative.toLowerCase())) ? (
+        <p class="note one-line">ⓘ {SHORT_EXERCISE_NOTES[exercise.notes] ?? exercise.notes}</p>
+      ) : null}
       {exercise.painAlternative ? (
         <label class="switch-row">
           <input
@@ -180,14 +201,14 @@ function ExerciseCard(props: {
             onChange={(event) => void store.setUsedAlternative(session.id, exercise.key, event.currentTarget.checked)}
             data-testid={`alternative-${props.index}`}
           />
-          <span>Alternativa: {exercise.painAlternative}</span>
+          <span>Si duele: {exercise.painAlternative}</span>
         </label>
       ) : null}
-      <p class={previousSession ? "previous mono" : "footnote"} data-testid={`previous-${props.index}`}>
-        {previousSession
-          ? `Última vez (${formatTinyDay(new Date(previousSession.date))}): ${previous.map((set) => describeSet(set, unit)).join(" · ")}`
-          : "Sin registros anteriores."}
-      </p>
+      {previousSession ? (
+        <p class="previous mono one-line" data-testid={`previous-${props.index}`}>
+          Última vez ({formatTinyDay(new Date(previousSession.date))}): {previous.map((set) => describeSet(set, unit)).join(" · ")}
+        </p>
+      ) : null}
 
       <div class="set-header mono" aria-hidden="true">
         <span>SERIE</span>
@@ -229,11 +250,6 @@ function ExerciseCard(props: {
                 data-testid={`reps-${id}`}
               />
             </div>
-            {previousSet ? (
-              <div class="set-previous mono" data-testid={`prev-${id}`}>
-                Anterior: {describeSet(previousSet, unit)}
-              </div>
-            ) : null}
             {props.errors[key] ? <div class="set-error">{props.errors[key]}</div> : null}
           </div>
         );

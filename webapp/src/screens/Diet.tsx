@@ -12,7 +12,6 @@ import {
 } from "../domain/catalog";
 import { dietAlternatives, householdApproximation, mealKeyForTime, shortHouseholdLabel } from "../domain/planning";
 import { Card, ChipPicker, SectionLabel, Screen } from "../ui/components";
-import { goBack } from "../ui/router";
 
 function NoteRows(props: { notes: DietNoteSeed[]; emoji?: string }) {
   return (
@@ -129,8 +128,8 @@ export function Diet() {
     window.scrollTo(0, 0);
   };
 
-  // Deslizar a la izquierda pasa a la comida siguiente; a la derecha, a la anterior.
-  // Desde la primera comida, deslizar a la derecha vuelve atrás como en el resto de vistas.
+  // Arrastrar a la izquierda pasa a la comida siguiente; a la derecha, a la anterior.
+  // Desde el borde izquierdo (o a la derecha desde la primera comida) se vuelve al menú principal.
   const next = DIET.meals[index + 1];
   const previous = DIET.meals[index - 1];
 
@@ -141,8 +140,10 @@ export function Diet() {
       route={route}
       onSwipeLeft={next ? () => selectMeal(next.key) : undefined}
       swipeLeftLabel="Comida siguiente"
-      onSwipeRight={previous ? () => selectMeal(previous.key) : () => goBack(route)}
-      swipeRightLabel={previous ? "Comida anterior" : "Volver"}
+      onSwipeRight={previous ? () => selectMeal(previous.key) : undefined}
+      swipeRightLabel="Comida anterior"
+      edgeBack
+      dragContent
       subheader={
         <ChipPicker
           label="Comida del día"

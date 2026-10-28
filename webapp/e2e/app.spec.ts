@@ -1,8 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 
 /** Desliza horizontalmente sobre la pantalla, lejos de campos de texto. */
-async function swipe(page: Page, direction: "left" | "right") {
-  const [from, to] = direction === "left" ? [330, 50] : [50, 330];
+/** "edge" desliza a la derecha empezando en el borde izquierdo de la pantalla. */
+async function swipe(page: Page, direction: "left" | "right" | "edge") {
+  const [from, to] = direction === "left" ? [330, 50] : direction === "right" ? [50, 330] : [4, 300];
   const y = 120;
   await page.mouse.move(from, y);
   await page.mouse.down();
@@ -70,11 +71,14 @@ test("registrar una sesión, ver pesos anteriores y conservar todo al recargar",
   // Repetir PUSH desde «hacer otro hoy» muestra lo de la última vez.
   await page.goto("./#/training");
   await page.getByTestId("other-1").click();
-  await expect(page.getByTestId("prev-0-1")).toContainText("80,5×9");
   await expect(page.getByTestId("previous-0")).toContainText("Última vez");
+  await expect(page.getByTestId("previous-0")).toContainText("80,5×9");
+  // Las repeticiones de la última vez vienen puestas; el peso, como sugerencia.
+  await expect(page.getByTestId("reps-0-1")).toHaveValue("9");
+  await expect(page.getByTestId("weight-0-1")).toHaveAttribute("placeholder", "80,5");
 
   await page.reload();
-  await expect(page.getByTestId("prev-0-1")).toContainText("80,5×9");
+  await expect(page.getByTestId("previous-0")).toContainText("80,5×9");
   await page.goto("./");
   await expect(page.getByTestId("profile-name")).toHaveText("CRISTIAN");
 });
@@ -325,4 +329,34 @@ test("frutas: sandía y melón solo en verano, postre en una columna", async ({ 
   await expect(page.getByTestId("group-fruitVegetable")).toContainText("Sandía o melón · 130 g");
   await page.getByTestId("meal-cena").click();
   await expect(page.getByTestId("dessert")).toContainText("Sandía o melón · 70 g");
+});
+
+test("COMIDA: arrastrar cambia de comida y desde el borde vuelve al menú", async ({ page }) => {
+  await page.goto("./");
+  await chooseProfile(page, "cristian");
+  await page.getByTestId("tile-diet").click();
+  await expect(page.getByTestId("meal-desayuno")).toHaveAttribute("aria-checked", "true");
+  await swipe(page, "left");
+  await swipe(page, "left");
+  await expect(page.getByTestId("meal-merienda")).toHaveAttribute("aria-checked", "true");
+  await swipe(page, "right");
+  await expect(page.getByTestId("meal-comida")).toHaveAttribute("aria-checked", "true");
+  // Desde el borde, en cualquier comida, se vuelve al menú principal.
+  await swipe(page, "edge");
+  await expect(page.getByTestId("tile-diet")).toBeVisible();
+});
+
+test("inicio: gráfica semanal en focas con el emoji del perfil", async ({ page }) => {
+  await page.goto("./");
+  await chooseProfile(page, "carlos");
+  await expect(page.getByTestId("weekly-seals")).toContainText("Termina un entrenamiento");
+  await page.getByTestId("tile-training").click();
+  await page.getByTestId("day-1").click();
+  await page.getByTestId("weight-0-1").fill("100");
+  await page.getByTestId("reps-0-1").fill("10");
+  await page.getByTestId("finish").click();
+  await swipe(page, "right");
+  // 100 kg × 10 = 1000 kg = 10 focas de 100 kg.
+  await expect(page.getByTestId("weekly-seals-value")).toHaveText("10 focas");
+  await expect(page.getByTestId("weekly-seals").locator(".trend-emoji")).toHaveText("🦭");
 });
