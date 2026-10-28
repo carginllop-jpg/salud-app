@@ -136,7 +136,7 @@ const EXERCISE_RENAMES: Record<string, string> = { "Adductor en máquina": "Aduc
  * del ejercicio sin el día (p. ej. `press-inclinado-mc.jpg` para `d1.press-inclinado-mc`).
  * Un mismo archivo sirve para el ejercicio repetido en varios días.
  */
-const PHOTO_FILES = import.meta.glob<string>("../assets/ejercicios/*.{jpg,jpeg,png,webp}", {
+const PHOTO_FILES = import.meta.glob<string>("../assets/ejercicios/*.{jpg,jpeg,png,webp,gif}", {
   eager: true,
   query: "?url",
   import: "default",
