@@ -20,8 +20,8 @@ function NoteRows(props: { notes: DietNoteSeed[]; emoji?: string }) {
       {props.notes.map((note) => {
         const approximation =
           note.grams !== undefined ? householdApproximation(note.grams, note.gramsPerTablespoon, note.gramsPerTeaspoon) : null;
-        // Solo la cantidad casera: la explicación larga del plan no cabe en una línea.
-        const detail = approximation ? `${shortHouseholdLabel(approximation)} (sal fina)` : null;
+        // Solo la cantidad casera, en pequeño junto al título.
+        const detail = approximation ? shortHouseholdLabel(approximation) : null;
         const value = note.value === "" ? "—" : note.value;
         // Los valores largos van debajo del título en lugar de partir ambos en varias líneas.
         const stacked = value !== undefined && value.length > 14;
@@ -31,6 +31,7 @@ function NoteRows(props: { notes: DietNoteSeed[]; emoji?: string }) {
               {props.emoji ?? foodEmoji(note.title)}
             </span>
             {note.title}
+            {detail ? <span class="portion">{detail}</span> : null}
           </span>
         );
         return (
@@ -46,7 +47,6 @@ function NoteRows(props: { notes: DietNoteSeed[]; emoji?: string }) {
                 {value !== undefined ? <span class="mono strong nowrap">{value}</span> : null}
               </div>
             )}
-            {detail ? <p class="footnote one-line">{detail}</p> : null}
           </div>
         );
       })}
@@ -66,8 +66,8 @@ function Joiner(props: { text: "o" | "+" }) {
 /** Peso en grande y medida casera en pequeño a su derecha, en la misma línea. */
 function FoodText(props: { text: string; portion?: string | null }) {
   return (
-    <div class="food">
-      {props.text}
+    <div class="food food-line">
+      <span>{props.text}</span>
       {props.portion ? <span class="portion">{props.portion}</span> : null}
     </div>
   );
