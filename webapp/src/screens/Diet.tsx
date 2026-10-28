@@ -22,8 +22,8 @@ function NoteRows(props: { notes: DietNoteSeed[]; emoji?: string }) {
         // Solo la cantidad casera, en pequeño junto al título.
         const detail = approximation ? shortHouseholdLabel(approximation) : null;
         const value = note.value === "" ? "—" : note.value;
-        // Los valores largos van debajo del título en lugar de partir ambos en varias líneas.
-        const stacked = value !== undefined && value.length > 14;
+        // Los valores largos van debajo del título en lugar de partir ambos en varias líneas; sin título, siempre a la derecha.
+        const stacked = value !== undefined && value.length > 14 && note.title !== "";
         const title = (
           <span>
             <span class="note-emoji" aria-hidden="true">

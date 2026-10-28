@@ -359,18 +359,14 @@ function withUserAdditions(plan: DietPlan): DietPlan {
 export const DIET: DietPlan = withUserAdditions(dietJson as DietPlan);
 
 /**
- * Suplementos de una comida: su toma, sin título porque ya se está en esa comida,
+ * Suplementos de una comida: su toma, sin título (ya se está en esa comida) y con la cantidad a la derecha,
  * y las que no dependen de la comida (post entreno).
  */
 export function supplementsForMeal(mealKey: string, plan: DietPlan = DIET): DietNoteSeed[] {
   return plan.notes
     .filter((note) => note.section === "supplement")
     .filter((note) => (SUPPLEMENT_MEALS[note.key] ?? mealKey) === mealKey)
-    .map((note): DietNoteSeed => {
-      if (!SUPPLEMENT_MEALS[note.key]) return note;
-      const { value: _value, ...rest } = note;
-      return { ...rest, title: note.value ?? note.title };
-    });
+    .map((note) => (SUPPLEMENT_MEALS[note.key] ? { ...note, title: "" } : note));
 }
 
 /** Componentes del postre a partir del texto del plan ("150 g kéfir + 70 g frutos rojos + …"). */

@@ -358,10 +358,10 @@ describe("nombres de alimentos", () => {
 
 describe("suplementación", () => {
   it("cada comida muestra solo su toma, sin título, y post entreno en todas; sin tomas vacías ni agua intraentreno", () => {
-    const rows = (meal: string) => supplementsForMeal(meal).map((note) => (note.value ? `${note.title}: ${note.value}` : note.title));
-    expect(rows("desayuno")).toEqual(["1 g omega 3 + 4000 UI vit D", "Post entreno: 5 g creatina"]);
-    expect(rows("comida")).toEqual(["1 g omega 3", "Post entreno: 5 g creatina"]);
+    const rows = (meal: string) => supplementsForMeal(meal).map((note) => `${note.title}: ${note.value}`);
+    expect(rows("desayuno")).toEqual([": 1 g omega 3 + 4000 UI vit D", "Post entreno: 5 g creatina"]);
+    expect(rows("comida")).toEqual([": 1 g omega 3", "Post entreno: 5 g creatina"]);
     expect(rows("merienda")).toEqual(["Post entreno: 5 g creatina"]);
-    expect(rows("cena")).toEqual(["1 g omega 3", "Post entreno: 5 g creatina"]);
+    expect(rows("cena")).toEqual([": 1 g omega 3", "Post entreno: 5 g creatina"]);
   });
 });
