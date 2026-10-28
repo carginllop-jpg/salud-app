@@ -114,6 +114,7 @@ export class CloudSync {
     private readonly api: string,
     private readonly fetcher: typeof fetch,
     private readonly now: () => Date,
+    private readonly groupKey: string,
   ) {
     store.onLocalWrite((writes) => this.track(writes));
     if (state.token) this.status = { kind: "ok" };
@@ -121,11 +122,18 @@ export class CloudSync {
 
   static async open(
     store: SaludStore,
-    options: { api: string; fetcher?: typeof fetch; now?: () => Date },
+    options: { api: string; groupKey?: string; fetcher?: typeof fetch; now?: () => Date },
   ): Promise<CloudSync> {
     const saved = await store.loadSyncState();
     const state = isState(saved) ? saved : emptyState(null);
-    return new CloudSync(store, state, options.api.replace(/\/+$/, ""), options.fetcher ?? fetch.bind(globalThis), options.now ?? (() => new Date()));
+    return new CloudSync(
+      store,
+      state,
+      options.api.replace(/\/+$/, ""),
+      options.fetcher ?? fetch.bind(globalThis),
+      options.now ?? (() => new Date()),
+      options.groupKey ?? "",
+    );
   }
 
   get available(): boolean {
@@ -161,12 +169,19 @@ export class CloudSync {
   private activating: Promise<void> | null = null;
 
   /**
-   * La copia en la nube se activa sola: si este dispositivo aún no la tiene, la crea (una sola vez aunque se
-   * llame varias veces seguidas); si ya la tiene, sincroniza. Sin conexión no falla: se reintenta al volver.
+   * La copia en la nube se activa sola. Con una clave fija de la app (`groupKey`), todos los dispositivos usan la
+   * misma copia: al conectarse, lo de este dispositivo se sube y lo de la nube se recupera, fusionado. Sin clave
+   * fija, cada dispositivo crea la suya. Se hace una sola vez aunque se llame varias veces seguidas, y sin
+   * conexión no falla: se reintenta al volver.
    */
   connect(): Promise<void> {
+    if (this.groupKey && this.state.token !== this.groupKey) return this.once(() => this.recover(this.groupKey));
     if (this.enabled) return this.sync();
-    this.activating ??= this.activate()
+    return this.once(() => this.activate());
+  }
+
+  private once(action: () => Promise<void>): Promise<void> {
+    this.activating ??= action()
       .catch(() => undefined)
       .finally(() => {
         this.activating = null;

@@ -181,6 +181,28 @@ describe("copia en la nube", () => {
     expect(again.recoveryKey).toBe(key);
   });
 
+  it("con la clave fija de la app, cada dispositivo recupera solo los datos de los demás al conectarse", async () => {
+    const server = new FakeServer();
+    const clock = new Clock();
+    const first = await device(server, clock);
+    await first.cloud.activate();
+    const groupKey = first.cloud.recoveryKey!;
+
+    // Un iPhone que ya tenía su propia copia pasa a la de la app sin perder nada.
+    const a = await device(server, clock);
+    await a.store.saveMetric("carlos", "2026-10-27", 85, 18);
+    await a.cloud.activate();
+    const fixedA = await CloudSync.open(a.store, { api: "https://sync.test", groupKey, fetcher: server.fetch, now: clock.now });
+    await fixedA.connect();
+    expect(fixedA.recoveryKey).toBe(groupKey);
+
+    // Un iPhone nuevo, sin hacer nada más que abrir la app, recupera los datos.
+    const b = await device(server, clock);
+    const fixedB = await CloudSync.open(b.store, { api: "https://sync.test", groupKey, fetcher: server.fetch, now: clock.now });
+    await fixedB.connect();
+    expect(b.store.metric("carlos", "2026-10-27")?.weightKg).toBe(85);
+  });
+
   it("una clave incorrecta no conecta", async () => {
     const server = new FakeServer();
     const a = await device(server, new Clock());

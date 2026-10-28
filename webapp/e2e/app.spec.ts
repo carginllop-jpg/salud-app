@@ -15,10 +15,11 @@ async function swipe(page: Page, direction: "left" | "right" | "edge") {
 // La semana depende de la fecha: las pruebas empiezan un lunes (26 octubre 2026).
 const MONDAY = new Date(2026, 9, 26, 10);
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page, context }) => {
   await page.clock.setFixedTime(MONDAY);
-  // La copia en la nube se activa sola al abrir: en las pruebas, el servicio real queda bloqueado.
-  await page.route("https://health-tracker-sync.health-tracker-sync.workers.dev/**", (route) => route.abort());
+  // La copia en la nube se conecta sola al abrir: en las pruebas, el servicio real queda bloqueado
+  // en todo el contexto (también para páginas nuevas y el service worker).
+  await context.route("https://health-tracker-sync.health-tracker-sync.workers.dev/**", (route) => route.abort());
 });
 
 /** El centro del elemento queda cerca del centro de la pantalla. */

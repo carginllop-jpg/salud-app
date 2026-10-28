@@ -1,6 +1,6 @@
 import { render } from "preact";
 import { App } from "./app";
-import { SYNC_API_URL } from "./config";
+import { SYNC_API_URL, SYNC_GROUP_KEY } from "./config";
 import { SaludStore } from "./data/store";
 import { CloudSync } from "./data/sync";
 import { requestPersistentStorage } from "./platform";
@@ -15,7 +15,7 @@ async function start(): Promise<void> {
     const store = await SaludStore.open();
     applyTheme(store.settings.theme);
     applyAccent(store.settings.accent);
-    const cloud = SYNC_API_URL ? await CloudSync.open(store, { api: SYNC_API_URL }).catch(() => null) : null;
+    const cloud = SYNC_API_URL ? await CloudSync.open(store, { api: SYNC_API_URL, groupKey: SYNC_GROUP_KEY }).catch(() => null) : null;
     render(<App store={store} cloud={cloud} />, root);
     if (cloud) {
       // La copia en la nube se activa sola y sincroniza al abrir, al recuperar la conexión y al volver a la app.
