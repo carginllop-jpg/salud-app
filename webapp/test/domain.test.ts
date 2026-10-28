@@ -157,8 +157,12 @@ describe("planes transcritos", () => {
       "Domingo:descanso",
     ]);
     expect(week.map((day) => day.weekday)).toEqual([1, 2, 3, 4, 5, 6, 0]);
-    expect(week[2]?.activity).toEqual(["NEAT 10.000 pasos · ≈ 100 min caminando"]);
-    expect(week[0]?.activity).toEqual(["NEAT 10.000 pasos", "Cardio LISS (100–120 ppm) · 15 min"]);
+    expect(week[2]?.activity).toEqual([
+      "NEAT 10.000 pasos · ≈ 100 min caminando",
+      "Cardio LISS (100–120 ppm) · 15 min",
+      "Abdominales · 3 × 12 elevaciones de piernas + 3 × 30 s plancha",
+    ]);
+    expect(week[0]?.activity).toEqual(["NEAT 10.000 pasos"]);
   });
 
   it("cuatro días con 8, 7, 8 y 8 ejercicios", () => {

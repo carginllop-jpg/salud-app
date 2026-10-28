@@ -47,6 +47,14 @@
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
+  /* Sin barra de desplazamiento visible en ninguna parte. */
+  scrollbar-width: none;
+}
+
+*::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 html {
@@ -1213,7 +1221,9 @@ select:focus {
 }
 
 /* Inicio a pantalla completa: los accesos van abajo, al alcance del pulgar. */
+/* Inicio algo más abajo: el difuminado de iOS bajo la barra de estado no toca el texto ni el engranaje. */
 .home {
+  padding-top: 32px;
   min-height: calc(100svh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 56px);
 }
 

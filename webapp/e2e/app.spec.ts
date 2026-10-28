@@ -421,6 +421,10 @@ test("COMIDA: arrastrar cambia de comida y desde el borde vuelve al menú", asyn
   await expect(page.getByTestId("meal-merienda")).toHaveAttribute("aria-checked", "true");
   await swipe(page, "right");
   await expect(page.getByTestId("meal-comida")).toHaveAttribute("aria-checked", "true");
+  // Después de la cena, seguir deslizando a la izquierda vuelve al desayuno.
+  await page.getByTestId("meal-cena").click();
+  await swipe(page, "left");
+  await expect(page.getByTestId("meal-desayuno")).toHaveAttribute("aria-checked", "true");
   // Desde el borde, en cualquier comida, se vuelve al menú principal.
   await swipe(page, "edge");
   await expect(page.getByTestId("tile-diet")).toBeVisible();

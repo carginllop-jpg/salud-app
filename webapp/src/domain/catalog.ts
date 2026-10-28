@@ -384,6 +384,8 @@ function activityValue(plan: TrainingPlan, key: string): string | null {
 
 /** Pasos en días de descanso (elegido por el usuario; el PDF decía 12.000). ~100 pasos por minuto caminando. */
 export const REST_DAY_ACTIVITY = "NEAT 10.000 pasos · ≈ 100 min caminando";
+/** Abdominales de los días de descanso (añadido del usuario; no está en el plan original). */
+const REST_DAY_ABS = "Abdominales · 3 × 12 elevaciones de piernas + 3 × 30 s plancha";
 
 /** Semana completa según la distribución del PDF: días de entrenamiento y de descanso. */
 export function weekPlan(plan: TrainingPlan = TRAINING): WeekDay[] {
@@ -392,12 +394,14 @@ export function weekPlan(plan: TrainingPlan = TRAINING): WeekDay[] {
   return plan.weeklySchedule.map((day, index) => {
     const match = /Día\s+(\d+)/.exec(day.value ?? "");
     const workout = match ? (plan.workouts.find((w) => w.dayIndex === Number(match[1])) ?? null) : null;
+    // El cardio LISS va en los días de descanso (no en los de musculación), junto con los abdominales.
     const activity = workout
-      ? [
-          trainingSteps ? `NEAT ${trainingSteps}` : null,
+      ? [trainingSteps ? `NEAT ${trainingSteps}` : null]
+      : [
+          REST_DAY_ACTIVITY,
           cardio?.value ? `${cardio.title} · ${cardio.value.replace(/\s+en día de entrenamiento$/, "")}` : null,
-        ]
-      : [REST_DAY_ACTIVITY];
+          REST_DAY_ABS,
+        ];
     return {
       key: day.key,
       name: day.title,
