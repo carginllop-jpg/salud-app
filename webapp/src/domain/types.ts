@@ -4,7 +4,7 @@ export type WeightUnit = "kg" | "lb";
 export type Theme = "system" | "light" | "dark";
 
 /** Color de los detalles de la app (botones, etiquetas, porcentajes…), elegido en Ajustes. */
-export type AccentColor = "rojo" | "naranja" | "amarillo" | "lima" | "verde" | "turquesa" | "azul" | "morado" | "rosa";
+export type AccentColor = "rojo" | "naranja" | "amarillo" | "lima" | "verde" | "turquesa" | "azul" | "morado" | "rosa" | "bronce" | "indigo" | "monocromo";
 export type SessionStatus = "inProgress" | "completed";
 export type MuscleGroup =
   | "pecho"

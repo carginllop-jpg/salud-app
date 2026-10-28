@@ -127,10 +127,10 @@ export function Diet() {
     window.scrollTo(0, 0);
   };
 
-  // Arrastrar a la izquierda pasa a la comida siguiente (después de la cena vuelve al desayuno); a la derecha,
-  // a la anterior. Desde el borde izquierdo (o a la derecha desde la primera comida) se vuelve al menú principal.
+  // Arrastrar a la izquierda pasa a la comida siguiente y a la derecha a la anterior, en bucle (de la cena al
+  // desayuno y al revés). Solo desde el borde izquierdo se vuelve al menú principal.
   const next = DIET.meals[(index + 1) % DIET.meals.length];
-  const previous = DIET.meals[index - 1];
+  const previous = DIET.meals[(index - 1 + DIET.meals.length) % DIET.meals.length];
 
   return (
     <Screen

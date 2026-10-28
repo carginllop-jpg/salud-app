@@ -115,13 +115,14 @@ export class SaludStore {
       id: "app",
       selectedProfileId: null,
       sealEquivalentKg: DEFAULT_SEAL_EQUIVALENT_KG,
-      weightUnit: "kg",
       theme: "system",
       accent: "rojo",
       lastBackupAt: null,
       updatedAt: clock().toISOString(),
       // Lo guardado gana; los campos nuevos (p. ej. `theme`) toman su valor por defecto.
       ...stored,
+      // El peso siempre en kg: ya no se puede elegir otra unidad.
+      weightUnit: "kg",
     };
     return new SaludStore(db, byId(sessions), byId(logs), byId(sets), byId(metrics), initialSettings, clock);
   }

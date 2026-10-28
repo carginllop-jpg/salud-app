@@ -128,7 +128,6 @@ export function Progress(props: { profile: Profile }) {
           </>
         )}
       </Card>
-      <p class="footnote">Por grupo solo se compara volumen, nunca pesos de ejercicios distintos.</p>
 
       <SectionLabel text="Mediciones" />
       <Card>

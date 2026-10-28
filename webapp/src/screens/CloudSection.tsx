@@ -16,7 +16,9 @@ export function CloudSection() {
         ? `Sin conexión · ${cloud.pendingCount} cambios se subirán solos`
         : status.kind === "error"
           ? status.message
-          : "✓ Al día · copia en la nube activada";
+          : cloud.lastSyncAt
+            ? `Sincronizado ${formatDayTime(new Date(cloud.lastSyncAt))}`
+            : "Sincronizando…";
 
   return (
     <>
@@ -25,11 +27,6 @@ export function CloudSection() {
         <p class={status.kind === "error" ? "error-text" : "strong"} data-testid="cloud-status">
           {statusText}
         </p>
-        {cloud.enabled && cloud.lastSyncAt ? (
-          <p class="footnote" data-testid="cloud-last-sync">
-            Última sincronización: {formatDayTime(new Date(cloud.lastSyncAt))}
-          </p>
-        ) : null}
         {!cloud.enabled ? <p class="footnote">Se activa sola en cuanto haya conexión.</p> : null}
       </Card>
     </>

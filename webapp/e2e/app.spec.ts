@@ -266,9 +266,9 @@ test("en COMIDA la barra de comidas queda fija y deslizar cambia de comida", asy
   await expect(page.getByTestId("meal-comida")).toHaveAttribute("aria-checked", "true");
   await swipeMeal(60, 320);
   await expect(desayuno).toHaveAttribute("aria-checked", "true");
-  // Desde DESAYUNO, deslizar a la derecha vuelve al inicio.
+  // Desde DESAYUNO, deslizar a la derecha desde el medio lleva a la CENA (solo el borde vuelve al inicio).
   await swipeMeal(60, 320);
-  await expect(page.getByTestId("tile-diet")).toBeVisible();
+  await expect(page.getByTestId("meal-cena")).toHaveAttribute("aria-checked", "true");
 });
 
 test("inicio: deslizar a la izquierda lleva a ENTRENE, a la derecha a COMIDA; Ajustes con el engranaje", async ({ page }) => {
@@ -366,8 +366,7 @@ test.describe("nube", () => {
     await page.getByTestId("today-weight").fill("85");
     await page.getByTestId("save-today").click();
     await page.goto("./#/settings");
-    await expect(page.getByTestId("cloud-status")).toHaveText("✓ Al día · copia en la nube activada");
-    await expect(page.getByTestId("cloud-last-sync")).toContainText("Última sincronización");
+    await expect(page.getByTestId("cloud-status")).toHaveText(/^Sincronizado \d+ oct, \d\d:\d\d$/);
     await expect(page.getByTestId("cloud-sync")).toHaveCount(0);
     await expect.poll(() => pushed.length).toBeGreaterThan(0);
   });
@@ -425,6 +424,9 @@ test("COMIDA: arrastrar cambia de comida y desde el borde vuelve al menú", asyn
   await page.getByTestId("meal-cena").click();
   await swipe(page, "left");
   await expect(page.getByTestId("meal-desayuno")).toHaveAttribute("aria-checked", "true");
+  // Desde el desayuno, deslizar a la derecha desde el medio lleva a la cena; solo el borde vuelve al menú.
+  await swipe(page, "right");
+  await expect(page.getByTestId("meal-cena")).toHaveAttribute("aria-checked", "true");
   // Desde el borde, en cualquier comida, se vuelve al menú principal.
   await swipe(page, "edge");
   await expect(page.getByTestId("tile-diet")).toBeVisible();

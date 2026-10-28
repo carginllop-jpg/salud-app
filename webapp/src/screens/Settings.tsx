@@ -1,6 +1,6 @@
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { editableNumber, parseDecimal } from "../domain/numbers";
-import type { AccentColor, Theme, WeightUnit } from "../domain/types";
+import type { AccentColor, Theme } from "../domain/types";
 import { ACCENT_COLORS } from "../theme";
 import { useStore } from "../ui/context";
 import { Card, ChipPicker, SectionLabel, Screen } from "../ui/components";
@@ -10,19 +10,22 @@ import { CloudSection } from "./CloudSection";
 export function Settings() {
   const store = useStore();
   const [sealText, setSealText] = useState(editableNumber(store.settings.sealEquivalentKg));
-  const [sealMessage, setSealMessage] = useState<string | null>(null);
+  const [sealFeedback, setSealFeedback] = useState<"saved" | "error" | null>(null);
+
+  useEffect(() => {
+    if (!sealFeedback) return;
+    const timer = setTimeout(() => setSealFeedback(null), 4_000);
+    return () => clearTimeout(timer);
+  }, [sealFeedback]);
 
   const saveSeal = () => {
     const value = parseDecimal(sealText);
-    if (value === null) {
-      setSealMessage("Número no válido.");
-      return;
-    }
     try {
+      if (value === null) throw new Error("Número no válido.");
       void store.updateSealEquivalent(value);
-      setSealMessage("Guardado.");
-    } catch (error) {
-      setSealMessage(error instanceof Error ? error.message : String(error));
+      setSealFeedback("saved");
+    } catch {
+      setSealFeedback("error");
     }
   };
 
@@ -32,7 +35,7 @@ export function Settings() {
       <ChipPicker<Theme>
         label="Tema"
         options={[
-          { id: "system", label: "AUTO" },
+          { id: "system", label: "AUTOMÁTICO" },
           { id: "light", label: "CLARO" },
           { id: "dark", label: "OSCURO" },
         ]}
@@ -40,7 +43,6 @@ export function Settings() {
         onChange={(theme) => void store.updateTheme(theme)}
         testId="theme"
       />
-      <p class="footnote">AUTO sigue el modo claro u oscuro del iPhone.</p>
 
       <SectionLabel text="Color" />
       <div class="accent-picker" role="radiogroup" aria-label="Color de la app">
@@ -59,28 +61,29 @@ export function Settings() {
         ))}
       </div>
 
-      <SectionLabel text="Unidades" />
-      <ChipPicker<WeightUnit>
-        label="Unidad de peso"
-        options={[
-          { id: "kg", label: "KG" },
-          { id: "lb", label: "LB" },
-        ]}
-        value={store.settings.weightUnit}
-        onChange={(unit) => void store.updateWeightUnit(unit)}
-      />
-      <p class="footnote">Se guarda siempre en kg; solo cambia cómo se muestra.</p>
-
       <SectionLabel text="Focas · equivalencia recreativa" />
       <Card>
-        <label class="field">
-          <span class="field-label">1 FOCA = (KG)</span>
-          <input class="big-input" inputMode="decimal" value={sealText} onInput={(event) => setSealText(event.currentTarget.value)} data-testid="seal-input" />
-        </label>
-        <button class="secondary-button" onClick={saveSeal}>
-          Guardar equivalencia
-        </button>
-        {sealMessage ? <p class="footnote">{sealMessage}</p> : null}
+        <div class="seal-row">
+          <label class="seal-field">
+            <span class="field-label">1 FOCA =</span>
+            <input
+              class="big-input seal-input"
+              inputMode="decimal"
+              value={sealText}
+              onInput={(event) => setSealText(event.currentTarget.value)}
+              aria-label="Kilos de la equivalencia"
+              data-testid="seal-input"
+            />
+            <span class="field-label">KG</span>
+          </label>
+          <button
+            class={`secondary-button seal-save${sealFeedback === "saved" ? " button-saved" : sealFeedback === "error" ? " button-error" : ""}`}
+            onClick={saveSeal}
+            data-testid="seal-save"
+          >
+            {sealFeedback === "saved" ? "Guardado ✓" : sealFeedback === "error" ? "No válido" : "Guardar"}
+          </button>
+        </div>
       </Card>
       <p class="footnote">Depende de especie, sexo y edad: es un dato lúdico.</p>
 

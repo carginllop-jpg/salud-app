@@ -14,6 +14,10 @@ export const ACCENT_COLORS: Record<AccentColor, { label: string; light: string; 
   azul: { label: "Azul", light: "#1c64f2", dark: "#4dabf7", onLight: "#ffffff", onDark: "#000000" },
   morado: { label: "Morado", light: "#7048e8", dark: "#b197fc", onLight: "#ffffff", onDark: "#000000" },
   rosa: { label: "Rosa", light: "#d6336c", dark: "#f783ac", onLight: "#ffffff", onDark: "#000000" },
+  bronce: { label: "Bronce", light: "#a0612b", dark: "#e0a36b", onLight: "#ffffff", onDark: "#000000" },
+  indigo: { label: "Índigo", light: "#4338ca", dark: "#a5b4fc", onLight: "#ffffff", onDark: "#000000" },
+  // Negro en modo claro y blanco en modo oscuro.
+  monocromo: { label: "Monocromo", light: "#000000", dark: "#ffffff", onLight: "#ffffff", onDark: "#000000" },
 };
 
 export function isAccentColor(value: unknown): value is AccentColor {

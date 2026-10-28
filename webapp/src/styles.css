@@ -424,6 +424,32 @@ p {
   color: var(--on-accent);
 }
 
+/* Equivalencia en Ajustes: cuadro pequeño y «Guardar» a la derecha. */
+.seal-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.seal-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.seal-row .seal-input {
+  flex: none;
+  width: 5em;
+  text-align: center;
+}
+
+.seal-save {
+  flex: none;
+  min-width: 7.5em;
+}
+
 /* Junto a «ESTA SEMANA»: lo ya registrado, p. ej. «76 kg   10 %». */
 .week-metric {
   font-size: 0.95em;
@@ -435,12 +461,15 @@ p {
 }
 
 /* Botón de guardar: verde 4 segundos al guardar; si algo falla, el aviso va en el propio botón. */
-.button-saved {
+.button-saved,
+.secondary-button.button-saved {
   background: var(--ok);
+  border-color: var(--ok);
   color: var(--bg);
 }
 
-.button-error {
+.button-error,
+.secondary-button.button-error {
   background: transparent;
   border: 2px solid #d1242f;
   color: #d1242f;
@@ -782,6 +811,8 @@ select:focus {
   border-radius: 50%;
   border: 3px solid transparent;
   box-shadow: inset 0 0 0 3px var(--bg);
+  /* Contorno fino para que el monocromo se vea también sobre su mismo color de fondo. */
+  outline: 1px solid var(--line);
 }
 
 .accent-swatch[aria-checked="true"] {
