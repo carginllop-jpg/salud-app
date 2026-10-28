@@ -217,7 +217,7 @@ export function weekPlan(plan: TrainingPlan = TRAINING): WeekDay[] {
     const activity = workout
       ? [
           trainingSteps ? `NEAT ${trainingSteps}` : null,
-          cardio?.value ? `${cardio.title} · ${cardio.value.replace(/\s+en día de entrenamiento$/, "")} tras comer` : null,
+          cardio?.value ? `${cardio.title} · ${cardio.value.replace(/\s+en día de entrenamiento$/, "")}` : null,
         ]
       : [REST_DAY_ACTIVITY];
     return {
