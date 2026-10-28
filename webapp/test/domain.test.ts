@@ -138,7 +138,7 @@ describe("planes transcritos", () => {
       "Lunes:PUSH",
       "Martes:PULL",
       "Miércoles:descanso",
-      "Jueves:LEG",
+      "Jueves:PIERNA",
       "Viernes:TORSO",
       "Sábado:descanso",
       "Domingo:descanso",
@@ -149,7 +149,7 @@ describe("planes transcritos", () => {
   });
 
   it("cuatro días con 8, 7, 8 y 8 ejercicios", () => {
-    expect(TRAINING.workouts.map((workout) => workout.name)).toEqual(["PUSH", "PULL", "LEG", "TORSO"]);
+    expect(TRAINING.workouts.map((workout) => workout.name)).toEqual(["PUSH", "PULL", "PIERNA", "TORSO"]);
     expect(TRAINING.workouts.map((workout) => workout.exercises.length)).toEqual([8, 7, 8, 8]);
   });
 
@@ -203,7 +203,7 @@ describe("semana dinámica", () => {
     expect(keys(28, [])).toEqual([null, null, push, pull, null, leg, torso]);
   });
 
-  it("hacer LEG en un día de descanso reorganiza los días siguientes", () => {
+  it("hacer PIERNA en un día de descanso reorganiza los días siguientes", () => {
     const schedule = buildSchedule(day(28), pattern, [done(26, push!), done(27, pull!), done(28, leg!)]);
     expect(schedule.map((item) => item.status)).toEqual(["done", "done", "done", "planned", "planned", "planned", "planned"]);
     expect(schedule.map((item) => item.workoutKey)).toEqual([push, pull, leg, torso, null, null, push]);
@@ -215,7 +215,7 @@ describe("semana dinámica", () => {
   });
 
   it("los días anteriores sin sesión muestran lo que precede a hoy en el ciclo", () => {
-    // PULL hecho el domingo; hoy miércoles toca LEG: lunes PULL, martes DESCANSO.
+    // PULL hecho el domingo; hoy miércoles toca PIERNA: lunes PULL, martes DESCANSO.
     expect(keys(28, [done(25, pull!)])).toEqual([pull, null, leg, torso, null, null, push]);
   });
 

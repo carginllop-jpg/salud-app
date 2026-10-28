@@ -92,11 +92,11 @@ test("EN CURSO solo con datos, pasa a HOY y la semana se reorganiza", async ({ p
   await expect(page.getByTestId("day-1")).toContainText("PUSH");
   await expect(page.locator("text=EN CURSO")).toHaveCount(0);
 
-  // Lunes: se empieza LEG (previsto el jueves) en lugar de PUSH; pasa a hoy y el resto sigue desde ahí.
+  // Lunes: se empieza PIERNA (previsto el jueves) en lugar de PUSH; pasa a hoy y el resto sigue desde ahí.
   await page.getByTestId("day-4").click();
   await page.getByTestId("reps-0-1").fill("8");
   await swipe(page, "right");
-  await expect(page.getByTestId("day-1")).toContainText("LEG");
+  await expect(page.getByTestId("day-1")).toContainText("PIERNA");
   await expect(page.getByTestId("day-1")).toContainText("EN CURSO");
   await expect(page.getByTestId("day-2")).toContainText("TORSO");
   await expect(page.getByTestId("rest-3")).toBeVisible();
@@ -106,7 +106,7 @@ test("EN CURSO solo con datos, pasa a HOY y la semana se reorganiza", async ({ p
   await page.getByTestId("day-1").click();
   await page.getByTestId("weight-0-1").fill("100");
   await page.getByTestId("finish").click();
-  await expect(page.getByTestId("day-1")).toContainText("LEG");
+  await expect(page.getByTestId("day-1")).toContainText("PIERNA");
   await expect(page.getByTestId("day-1")).toContainText("HECHO");
   await expect(page.getByTestId("day-2")).toContainText("TORSO");
   await expect(page.getByTestId("tile-training")).toHaveCount(0);

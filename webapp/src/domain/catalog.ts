@@ -125,14 +125,20 @@ function note(seed: TrainingNoteSeed): PlanNote {
   return { key: seed.key, title: seed.title, value: seed.value ?? null, body: seed.note ?? seed.body ?? null };
 }
 
+/** Nombres de día en español (el plan original dice LEG). */
+const WORKOUT_RENAMES: Record<string, string> = { LEG: "PIERNA" };
+
+/** Grupos que se muestran sobre cada ejercicio: los de PUSH, PULL y TORSO, que mezclan varios. */
+export const UPPER_BODY_GROUPS: ReadonlySet<MuscleGroup> = new Set(["pecho", "espalda", "hombro", "biceps", "triceps"]);
+
 export function buildTrainingPlan(seed: TrainingSeed): TrainingPlan {
   const workouts = [...seed.workouts]
     .sort((a, b) => a.dayIndex - b.dayIndex)
     .map((workout) => ({
       key: workout.key,
       dayIndex: workout.dayIndex,
-      name: workout.name,
-      title: `Día ${workout.dayIndex} — ${workout.name}`,
+      name: WORKOUT_RENAMES[workout.name] ?? workout.name,
+      title: `Día ${workout.dayIndex} — ${WORKOUT_RENAMES[workout.name] ?? workout.name}`,
       exercises: workout.exercises.map((exercise, order): ExerciseTemplate => {
         if (!(MUSCLE_GROUPS as readonly string[]).includes(exercise.muscleGroup)) {
           throw new Error(`Grupo muscular desconocido en la semilla: ${exercise.muscleGroup}`);

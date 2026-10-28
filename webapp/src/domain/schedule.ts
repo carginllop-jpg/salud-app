@@ -6,7 +6,7 @@ import { dayKey } from "./dates";
  * el siguiente entrenamiento (los descansos se saltan), o el que esté EN CURSO. Los días
  * siguientes continúan el ciclo desde hoy, descansos incluidos. Un entrenamiento previsto en un
  * día ya pasado que no se hizo no se pierde: queda pendiente. Sin historial, hoy es el Día 1.
- * Los días anteriores sin sesión muestran lo que precede a hoy en el ciclo (p. ej. PULL, DESCANSO, LEG).
+ * Los días anteriores sin sesión muestran lo que precede a hoy en el ciclo (p. ej. PULL, DESCANSO, PIERNA).
  */
 
 export interface CompletedWorkout {

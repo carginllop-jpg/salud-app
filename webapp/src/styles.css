@@ -498,6 +498,16 @@ select:focus {
   line-height: 1.2;
 }
 
+/* Grupo muscular sobre el nombre del ejercicio (PUSH, PULL y TORSO). */
+.exercise-group {
+  margin: 0 0 2px;
+  font-family: var(--mono);
+  font-size: 0.7em;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
 .previous {
   font-size: 0.74em;
   padding: 8px 10px;

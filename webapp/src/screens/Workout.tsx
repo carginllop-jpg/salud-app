@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import { INTENSITY_LABELS, workoutByKey, type ExerciseTemplate } from "../domain/catalog";
+import { INTENSITY_LABELS, MUSCLE_GROUP_LABELS, UPPER_BODY_GROUPS, workoutByKey, type ExerciseTemplate } from "../domain/catalog";
 import { formatLongDay, formatTinyDay } from "../domain/dates";
 import { editableNumber, formatNumber, fromKilograms, parseDecimal, parseInteger, round, toKilograms } from "../domain/numbers";
 import { repsLabel } from "../domain/planning";
@@ -185,7 +185,14 @@ function ExerciseCard(props: {
   return (
     <Card class="exercise">
       <div class="row-between row-top">
-        <h3 class="exercise-name">{exercise.name}</h3>
+        <div>
+          {UPPER_BODY_GROUPS.has(exercise.muscleGroup) ? (
+            <p class="exercise-group" data-testid="exercise-group">
+              {MUSCLE_GROUP_LABELS[exercise.muscleGroup]}
+            </p>
+          ) : null}
+          <h3 class="exercise-name">{exercise.name}</h3>
+        </div>
         {exercise.intensityMethod ? <Tag text={INTENSITY_LABELS[exercise.intensityMethod]} /> : null}
       </div>
       {/* La nota de dolor ya la explica la casilla de la alternativa. */}
