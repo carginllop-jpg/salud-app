@@ -278,3 +278,39 @@ export const FOOD_CATEGORY_LABELS: Record<FoodCategoryKind, string> = {
   carbohydrate: "Hidratos",
   fat: "Grasa",
 };
+
+export const FOOD_CATEGORY_EMOJI: Record<FoodCategoryKind, string> = {
+  fruitVegetable: "🥗",
+  protein: "🍗",
+  carbohydrate: "🍚",
+  fat: "🫒",
+};
+
+/** Emoji orientativo por alimento, solo para reconocerlo de un vistazo. El orden importa. */
+const FOOD_EMOJI: [RegExp, string][] = [
+  [/huevo/i, "🥚"],
+  [/frutos rojos/i, "🫐"],
+  [/manzana|pera/i, "🍎"],
+  [/hoja verde|verdura/i, "🥬"],
+  [/whey|vegan protein/i, "🥤"],
+  [/queso|yogur|kéfir/i, "🥛"],
+  [/pavo|jamón/i, "🥓"],
+  [/carne blanca|pescado blanco/i, "🍗"],
+  [/carne roja|pescado azul/i, "🥩"],
+  [/legumbre/i, "🫘"],
+  [/patata|boniato/i, "🥔"],
+  [/arroz|pasta/i, "🍚"],
+  [/ñoqui/i, "🥟"],
+  [/avena|cereal/i, "🥣"],
+  [/pan/i, "🍞"],
+  [/aove|aceite/i, "🫒"],
+  [/aguacate/i, "🥑"],
+  [/frutos secos/i, "🥜"],
+  [/agua|intraentreno/i, "💧"],
+  [/sal/i, "🧂"],
+  [/postre/i, "🍓"],
+];
+
+export function foodEmoji(food: string): string {
+  return FOOD_EMOJI.find(([pattern]) => pattern.test(food))?.[1] ?? "•";
+}

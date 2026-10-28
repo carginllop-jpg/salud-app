@@ -1,10 +1,10 @@
 import { useState } from "preact/hooks";
-import { DIET, FOOD_CATEGORY_LABELS, type DietNoteSeed } from "../domain/catalog";
+import { DIET, FOOD_CATEGORY_EMOJI, FOOD_CATEGORY_LABELS, foodEmoji, type DietNoteSeed } from "../domain/catalog";
 import { dietAlternatives, householdApproximation, householdLabel } from "../domain/planning";
 import { Card, ChipPicker, SectionLabel, Screen } from "../ui/components";
 import { goBack } from "../ui/router";
 
-function NoteRows(props: { notes: DietNoteSeed[] }) {
+function NoteRows(props: { notes: DietNoteSeed[]; emoji?: string }) {
   return (
     <Card>
       {props.notes.map((note) => {
@@ -14,16 +14,24 @@ function NoteRows(props: { notes: DietNoteSeed[] }) {
         const value = note.value === "" ? "—" : note.value;
         // Los valores largos van debajo del título en lugar de partir ambos en varias líneas.
         const stacked = value !== undefined && value.length > 14;
+        const title = (
+          <span>
+            <span class="note-emoji" aria-hidden="true">
+              {props.emoji ?? foodEmoji(note.title)}
+            </span>
+            {note.title}
+          </span>
+        );
         return (
           <div key={note.key} class="kv">
             {stacked ? (
               <>
-                <span>{note.title}</span>
+                {title}
                 <div class="strong">{value}</div>
               </>
             ) : (
               <div class="row-between">
-                <span>{note.title}</span>
+                {title}
                 {value !== undefined ? <span class="mono strong nowrap">{value}</span> : null}
               </div>
             )}
@@ -76,10 +84,15 @@ export function Diet() {
       <div class="stack" data-testid="diet-swipe">
       {meal ? (
         <>
-          {meal.categories.map((category, categoryIndex) => (
-            <div key={category.key}>
-              <SectionLabel text={FOOD_CATEGORY_LABELS[category.kind]} dot={categoryIndex === 0} />
-              <Card>
+          {meal.categories.map((category) => (
+            <section key={category.key} class={`food-group group-${category.kind}`} data-testid={`group-${category.kind}`}>
+              <h2 class="group-title">
+                <span class="group-emoji" aria-hidden="true">
+                  {FOOD_CATEGORY_EMOJI[category.kind]}
+                </span>
+                {FOOD_CATEGORY_LABELS[category.kind]}
+              </h2>
+              <div class="card group-card">
                 {dietAlternatives(category.alternatives).map((alternative) => (
                   <div key={alternative.index}>
                     {alternative.index > 0 ? (
@@ -87,16 +100,23 @@ export function Diet() {
                         o
                       </div>
                     ) : null}
-                    <div class="food">{alternative.text}</div>
-                    {alternative.details.map((detail) => (
-                      <p class="footnote" key={detail}>
-                        {detail}
-                      </p>
-                    ))}
+                    <div class="food-row">
+                      <span class="food-emoji" aria-hidden="true">
+                        {foodEmoji(category.alternatives[alternative.index]?.[0]?.food ?? "")}
+                      </span>
+                      <div>
+                        <div class="food">{alternative.text}</div>
+                        {alternative.details.map((detail) => (
+                          <p class="footnote" key={detail}>
+                            {detail}
+                          </p>
+                        ))}
+                      </div>
+                    </div>
                   </div>
                 ))}
-              </Card>
-            </div>
+              </div>
+            </section>
           ))}
           <p class="footnote">
             {meal.name} corresponde a «{meal.sourceLabel}» del plan original.
@@ -111,7 +131,7 @@ export function Diet() {
       <NoteRows notes={section("dessert")} />
 
       <SectionLabel text="Suplementación · plan original" />
-      <NoteRows notes={section("supplement")} />
+      <NoteRows notes={section("supplement")} emoji="💊" />
       {supplementIntro ? <p class="footnote">{supplementIntro}</p> : null}
 
       <SectionLabel text="Pautas añadidas" />
