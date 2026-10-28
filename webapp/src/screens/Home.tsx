@@ -41,14 +41,15 @@ export function Home(props: { profile: Profile }) {
         {/* Ajustes, con el engranaje de arriba a la derecha. */}
         <a class="settings-gear" href="#/settings" aria-label="Ajustes" data-testid="open-settings">
           <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
+            {/* Engranaje de 8 dientes iguales, relleno y con agujero central. */}
             <path
-              d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5z"
-              fill="none"
+              d="M9.76,3.70 L10.18,0.95 L13.82,0.95 L14.24,3.70 L16.28,4.54 L18.53,2.90 L21.10,5.47 L19.46,7.72 L20.30,9.76 L23.05,10.18 L23.05,13.82 L20.30,14.24 L19.46,16.28 L21.10,18.53 L18.53,21.10 L16.28,19.46 L14.24,20.30 L13.82,23.05 L10.18,23.05 L9.76,20.30 L7.72,19.46 L5.47,21.10 L2.90,18.53 L4.54,16.28 L3.70,14.24 L0.95,13.82 L0.95,10.18 L3.70,9.76 L4.54,7.72 L2.90,5.47 L5.47,2.90 L7.72,4.54 Z M15.4,12 A3.4,3.4 0 1 0 8.6,12 A3.4,3.4 0 1 0 15.4,12 Z"
+              fill="currentColor"
+              fill-rule="evenodd"
               stroke="currentColor"
-              stroke-width="1.8"
+              stroke-width="1.2"
               stroke-linejoin="round"
             />
-            <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8" />
           </svg>
         </a>
       </div>
