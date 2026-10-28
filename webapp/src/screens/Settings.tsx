@@ -4,6 +4,7 @@ import type { AccentColor, Theme, WeightUnit } from "../domain/types";
 import { ACCENT_COLORS } from "../theme";
 import { useStore } from "../ui/context";
 import { Card, ChipPicker, SectionLabel, Screen } from "../ui/components";
+import { navigate } from "../ui/router";
 import { CloudSection } from "./CloudSection";
 
 export function Settings() {
@@ -84,6 +85,17 @@ export function Settings() {
       <p class="footnote">Depende de especie, sexo y edad: es un dato lúdico.</p>
 
       <CloudSection />
+
+      <button
+        class="secondary-button switch-profile"
+        onClick={() => {
+          navigate({ name: "home" }, { replace: true });
+          void store.selectProfile(null);
+        }}
+        data-testid="settings-switch-profile"
+      >
+        CAMBIAR DE PERFIL
+      </button>
     </Screen>
   );
 }

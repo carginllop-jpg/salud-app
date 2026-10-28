@@ -25,17 +25,32 @@ export function Home(props: { profile: Profile }) {
       title={props.profile.name}
       hideTitle
       contentClass="home"
-      onSwipeRight={() => void store.selectProfile(null)}
-      swipeRightLabel="Cambiar de perfil"
-      onSwipeLeft={() => navigate({ name: "settings" })}
-      swipeLeftLabel="Ajustes"
+      onSwipeLeft={() => navigate({ name: "training" })}
+      swipeLeftLabel="ENTRENE"
+      onSwipeRight={() => navigate({ name: "diet" })}
+      swipeRightLabel="COMIDA"
     >
-      <div class="home-header">
-        <SectionLabel text="Perfil activo" dot />
-        <div class="home-name">
-          <span data-testid="profile-name">{props.profile.name}</span>
-          <span aria-hidden="true">{props.profile.emoji}</span>
+      <div class="home-header-row">
+        <div class="home-header">
+          <SectionLabel text="Perfil activo" dot />
+          <div class="home-name">
+            <span data-testid="profile-name">{props.profile.name}</span>
+            <span aria-hidden="true">{props.profile.emoji}</span>
+          </div>
         </div>
+        {/* Ajustes, con el engranaje de arriba a la derecha. */}
+        <a class="settings-gear" href="#/settings" aria-label="Ajustes" data-testid="open-settings">
+          <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
+            <path
+              d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5z"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linejoin="round"
+            />
+            <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8" />
+          </svg>
+        </a>
       </div>
       <WeeklySeals profile={props.profile} />
       <InstallHint />
@@ -64,7 +79,7 @@ export function Home(props: { profile: Profile }) {
         />
       </div>
       <p class="swipe-hint" aria-hidden="true">
-        ← AJUSTES · PERFILES →
+        ← ENTRENE · COMIDA →
       </p>
       </div>
     </Screen>

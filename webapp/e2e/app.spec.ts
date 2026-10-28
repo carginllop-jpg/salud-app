@@ -191,7 +191,8 @@ test("peso y grasa por perfil, sin mezclar datos", async ({ page }) => {
 
   await page.goto("./");
   await expect(page.getByTestId("metric-reminder")).toHaveCount(0);
-  await swipe(page, "right");
+  await page.getByTestId("open-settings").click();
+  await page.getByTestId("settings-switch-profile").click();
   await chooseProfile(page, "cristian");
   await page.getByTestId("tile-progress").click();
   await expect(page.getByTestId("metrics-empty")).toBeVisible();
@@ -201,8 +202,7 @@ test("el tema claro u oscuro se elige en Ajustes y se conserva", async ({ page }
   await page.goto("./");
   await chooseProfile(page, "carlos");
   await expect(page.getByTestId("tile-progress")).toContainText("EVOLUCIÓN");
-  await swipe(page, "left");
-  await expect(page.getByTestId("settings-switch-profile")).toHaveCount(0);
+  await page.getByTestId("open-settings").click();
   await page.getByTestId("theme-dark").click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
@@ -259,23 +259,28 @@ test("en COMIDA la barra de comidas queda fija y deslizar cambia de comida", asy
   await expect(page.getByTestId("tile-diet")).toBeVisible();
 });
 
-test("sin cabecera: se navega deslizando", async ({ page }) => {
+test("inicio: deslizar a la izquierda lleva a ENTRENE, a la derecha a COMIDA; Ajustes con el engranaje", async ({ page }) => {
   await page.goto("./");
   await chooseProfile(page, "carlos");
   await expect(page.locator(".topbar")).toHaveCount(0);
 
   await swipe(page, "left");
-  await expect(page.getByTestId("theme-system")).toBeVisible();
-  await swipe(page, "right");
-  await expect(page.getByTestId("tile-training")).toBeVisible();
-
-  await page.getByTestId("tile-training").click();
   await expect(page.getByTestId("day-1")).toBeVisible();
   await swipe(page, "right");
   await expect(page.getByTestId("tile-training")).toBeVisible();
 
   await swipe(page, "right");
+  await expect(page.getByTestId("meal-desayuno")).toBeVisible();
+  await swipe(page, "edge");
+  await expect(page.getByTestId("tile-training")).toBeVisible();
+
+  await page.getByTestId("open-settings").click();
+  await expect(page.getByTestId("theme-system")).toBeVisible();
+  // Cambiar de perfil: botón al final de Ajustes.
+  await page.getByTestId("settings-switch-profile").click();
   await expect(page.getByTestId("profile-cristian")).toBeVisible();
+  await page.getByTestId("profile-cristian").click();
+  await expect(page.getByTestId("profile-name")).toHaveText("CRISTIAN");
 });
 
 test("funciona sin conexión después de la primera visita", async ({ page, context }) => {
