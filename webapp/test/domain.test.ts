@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DESSERT_FRUIT_SWAPS, DIET, dessertComponents, exerciseTips, foodEmoji, inSeason, seasonalAlternatives, supplementsForMeal, TRAINING, weekPlan, workoutByKey } from "../src/domain/catalog";
-import { formatLongDay, isoWeek } from "../src/domain/dates";
+import { formatLongDay, isoWeek, weekLabel } from "../src/domain/dates";
 import { buildSchedule } from "../src/domain/schedule";
 import { parseDecimal, parseInteger, toKilograms } from "../src/domain/numbers";
 import { dietAlternatives, householdApproximation, householdLabel, mealKeyForTime, suggestedWorkoutKey, targetSummary } from "../src/domain/planning";
@@ -33,6 +33,11 @@ describe("fechas", () => {
     expect(isoWeek(new Date(2026, 0, 1))).toBe(1);
     expect(isoWeek(new Date(2027, 0, 1))).toBe(53);
     expect(isoWeek(new Date(2025, 11, 29))).toBe(1);
+  });
+
+  it("etiqueta de semana: «S44 - 2026», con el año de la semana", () => {
+    expect(weekLabel(new Date(2026, 9, 28))).toBe("S44 - 2026");
+    expect(weekLabel(new Date(2025, 11, 29))).toBe("S1 - 2026");
   });
 
   it("formato largo sin hora: «miércoles 28 octubre»", () => {

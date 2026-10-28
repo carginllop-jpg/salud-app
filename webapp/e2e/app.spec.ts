@@ -181,6 +181,12 @@ test("peso y grasa por perfil, sin mezclar datos", async ({ page }) => {
   await expect(page.getByTestId("save-today")).toHaveClass(/button-saved/);
   await expect(page.getByTestId("save-today")).toHaveText("Guardar medición de la semana", { timeout: 6_000 });
   await expect(page.getByTestId("metric-2026-10-26")).toContainText("88,4");
+  await expect(page.getByTestId("metric-2026-10-26")).toContainText("S44 - 2026");
+  // Una medición se corrige, pero no se puede borrar.
+  await page.getByTestId("metric-2026-10-26").click();
+  await expect(page.getByRole("dialog")).toContainText("S44 - 2026");
+  await expect(page.getByRole("button", { name: "Borrar" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Cancelar" }).click();
   await expect(page.locator(".body-chart")).toContainText("44");
 
   await page.goto("./");

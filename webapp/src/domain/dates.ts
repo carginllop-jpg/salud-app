@@ -55,3 +55,9 @@ export function isoWeek(date: Date): number {
   const yearStart = Date.UTC(day.getUTCFullYear(), 0, 1);
   return Math.ceil(((day.getTime() - yearStart) / 86_400_000 + 1) / 7);
 }
+
+/** Semana del año con su año ISO, p. ej. «S44 - 2026» (a finales de diciembre puede ser la S1 del año siguiente). */
+export function weekLabel(date: Date): string {
+  const thursday = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 3 - ((date.getDay() + 6) % 7));
+  return `S${isoWeek(date)} - ${thursday.getFullYear()}`;
+}

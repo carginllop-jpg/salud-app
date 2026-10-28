@@ -1,6 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { MUSCLE_GROUP_LABELS } from "../domain/catalog";
-import { dateFromDayKey, dayKey, formatShortDay } from "../domain/dates";
+import { dateFromDayKey, dayKey, weekLabel } from "../domain/dates";
 import { editableNumber, formatNumber, formatWeight, fromKilograms, parseDecimal, round, toKilograms } from "../domain/numbers";
 import {
   bestWeightForMovement,
@@ -142,7 +142,7 @@ export function Progress(props: { profile: Profile }) {
               {[...metrics].reverse().map((metric) => (
                 <li key={metric.id} class="list-row">
                   <button class="list-main list-button" onClick={() => setEditing(metric)} data-testid={`metric-${metric.day}`}>
-                    <span class="mono">{formatShortDay(dateFromDayKey(metric.day))}</span>
+                    <span class="mono">{weekLabel(dateFromDayKey(metric.day))}</span>
                     <span class="mono strong">{formatWeight(metric.weightKg, unit, 1)}</span>
                     {metric.bodyFatPercent !== null ? <span class="mono muted">{formatNumber(metric.bodyFatPercent, 1)} %</span> : null}
                   </button>
@@ -266,17 +266,10 @@ function MetricEditor(props: { store: SaludStore; metric: BodyMetric; unit: Weig
     }
   };
 
-  const remove = () => {
-    if (window.confirm("¿Borrar esta medición?")) {
-      void props.store.deleteMetric(props.metric.profileId, props.metric.day);
-      props.onClose();
-    }
-  };
-
   return (
     <div class="sheet-backdrop" role="dialog" aria-modal="true" aria-label="Editar medición">
       <div class="sheet">
-        <SectionLabel text={formatShortDay(dateFromDayKey(props.metric.day))} dot />
+        <SectionLabel text={weekLabel(dateFromDayKey(props.metric.day))} dot />
         <div class="two-columns">
           <label class="field">
             <span class="field-label">PESO ({props.unit.toUpperCase()})</span>
@@ -291,14 +284,10 @@ function MetricEditor(props: { store: SaludStore; metric: BodyMetric; unit: Weig
         <button class="primary-button" onClick={save}>
           Guardar
         </button>
-        <div class="button-row">
-          <button class="secondary-button" onClick={props.onClose}>
-            Cancelar
-          </button>
-          <button class="secondary-button danger" onClick={remove}>
-            Borrar
-          </button>
-        </div>
+        {/* Las mediciones se corrigen, pero no se borran. */}
+        <button class="secondary-button" onClick={props.onClose}>
+          Cancelar
+        </button>
       </div>
     </div>
   );
