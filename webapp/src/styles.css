@@ -722,6 +722,13 @@ select:focus {
 
 .group-card .or {
   color: var(--group);
+  margin: 0;
+  line-height: 1.2;
+}
+
+/* Las opciones de cada grupo van juntas, con la «o» pegada entre ellas. */
+.group-card {
+  gap: 2px;
 }
 
 .food-row {
@@ -969,4 +976,9 @@ select:focus {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Arrastrar sobre un enlace no debe iniciar «arrastrar enlace»: cancelaría el gesto de navegación. */
+a {
+  -webkit-user-drag: none;
 }

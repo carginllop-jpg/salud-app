@@ -273,7 +273,7 @@ export interface DietPlan {
 }
 
 /** Verduras de hoja verde y similares que se muestran como opciones debajo. */
-export const GREEN_VEGETABLE_OPTIONS = "Acelga, espinaca, brócoli, judía verde, calabacín…";
+export const GREEN_VEGETABLE_OPTIONS = "Espinaca, brócoli, judía verde, calabacín…";
 
 /**
  * Añadidos del usuario al plan original (el JSON lo comparte la app nativa y no se toca):

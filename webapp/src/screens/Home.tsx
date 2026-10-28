@@ -1,4 +1,5 @@
-import { workoutByKey } from "../domain/catalog";
+import { DIET, workoutByKey } from "../domain/catalog";
+import { mealKeyForTime } from "../domain/planning";
 import { formatWeight } from "../domain/numbers";
 import type { Profile } from "../domain/types";
 import { useStore } from "../ui/context";
@@ -13,6 +14,9 @@ export function Home(props: { profile: Profile }) {
   const todayLabel = todayWorkout ? `Hoy: ${todayWorkout.title}${today?.status === "done" ? " ✓" : ""}` : "Registrar entrenamiento";
   const latest = store.metrics(props.profile.id).at(-1);
   const metricDue = store.metricReminderDue(props.profile.id);
+  const mealKey = mealKeyForTime(new Date());
+  const mealName = DIET.meals.find((meal) => meal.key === mealKey)?.name ?? mealKey;
+  const currentMeal = mealName.charAt(0).toUpperCase() + mealName.slice(1).toLowerCase();
 
   return (
     <Screen
@@ -43,15 +47,15 @@ export function Home(props: { profile: Profile }) {
         <Tile
           title="ENTRENE"
           subtitle={todayLabel}
-          icon="🏋️"
+          icon="🏋🏻"
           href="#/training"
           testId="tile-training"
         />
-        <Tile title="COMIDA" subtitle="Desayuno · comida · merienda · cena" icon="🍣" href="#/diet" testId="tile-diet" />
+        <Tile title="COMIDA" subtitle={`Ahora: ${currentMeal}`} icon="🍣" href="#/diet" testId="tile-diet" />
         <Tile
           title="EVOLUCIÓN"
           subtitle={latest ? `Último peso: ${formatWeight(latest.weightKg, store.settings.weightUnit, 1)}` : "Fuerza, volumen y peso corporal"}
-          icon="📈"
+          icon="💪🏻"
           href="#/progress"
           testId="tile-progress"
         />

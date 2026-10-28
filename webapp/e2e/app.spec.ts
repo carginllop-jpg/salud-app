@@ -244,6 +244,59 @@ test("COMIDA se abre en la comida que toca según la hora", async ({ page }) => 
   await page.clock.setFixedTime(new Date(2026, 9, 26, 17, 30));
   await page.goto("./");
   await chooseProfile(page, "cristian");
+  await expect(page.getByTestId("tile-diet")).toContainText("Ahora: Merienda");
   await page.getByTestId("tile-diet").click();
   await expect(page.getByTestId("meal-merienda")).toHaveAttribute("aria-checked", "true");
+});
+
+test("deslizar atrás vuelve a la pantalla anterior al momento", async ({ page }) => {
+  await page.goto("./");
+  await chooseProfile(page, "cristian");
+  await page.getByTestId("tile-training").click();
+  await page.getByTestId("day-1").click();
+  await page.getByTestId("weight-0-1").fill("80");
+  await page.getByTestId("reps-0-1").fill("8");
+  await page.getByTestId("finish").click();
+  // ACABADO vuelve a ENTRENE; deslizar de nuevo atrás va a inicio, no se queda en ENTRENE.
+  await expect(page.getByTestId("day-1")).toContainText("HECHO");
+  await swipe(page, "right");
+  await expect(page.getByTestId("tile-training")).toBeVisible();
+
+  // Desde Historial, una sesión vuelve a Historial.
+  await page.getByTestId("tile-training").click();
+  await page.getByTestId("open-history").click();
+  await expect(page).toHaveURL(/#\/history/);
+  await swipe(page, "right");
+  await expect(page.getByTestId("day-1")).toBeVisible();
+});
+
+test.describe("nube", () => {
+  // Con service worker activo, las rutas simuladas de Playwright no ven las peticiones.
+  test.use({ serviceWorkers: "block" });
+
+  test("Ajustes → Nube: activar muestra la clave y sube los datos", async ({ page }) => {
+    // Servicio simulado: no se toca la nube real en las pruebas.
+    const pushed: unknown[] = [];
+    await page.route("https://health-tracker-sync.health-tracker-sync.workers.dev/**", async (route) => {
+      const url = new URL(route.request().url());
+      const json = (body: unknown, status = 200) =>
+        route.fulfill({ status, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(body) });
+      if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type", "access-control-allow-methods": "GET, POST" } });
+      if (url.pathname === "/v1/groups") return json({ groupId: "g", deviceId: "d", token: "T".repeat(43) }, 201);
+      if (url.pathname === "/v1/sync/pull") return json({ changes: [], nextCursor: 0, hasMore: false });
+      const body = route.request().postDataJSON() as { mutations: unknown[] };
+      pushed.push(...body.mutations);
+      return json({ results: body.mutations.map((_, index) => ({ status: "applied", revision: 1, cursor: index + 1 })) });
+    });
+    await page.goto("./");
+    await chooseProfile(page, "carlos");
+    await page.getByTestId("tile-progress").click();
+    await page.getByTestId("today-weight").fill("85");
+    await page.getByTestId("save-today").click();
+    await page.goto("./#/settings");
+    await page.getByTestId("cloud-activate").click();
+    await expect(page.getByTestId("cloud-key-value")).toHaveText("T".repeat(43));
+    await expect(page.getByTestId("cloud-status")).toContainText("Al día");
+    expect(pushed.length).toBeGreaterThan(0);
+  });
 });

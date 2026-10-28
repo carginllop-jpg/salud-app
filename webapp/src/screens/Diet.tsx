@@ -123,9 +123,6 @@ export function Diet() {
               </div>
             </section>
           ))}
-          <p class="footnote one-line">
-            {meal.name} = «{meal.sourceLabel}» del plan
-          </p>
         </>
       ) : null}
 

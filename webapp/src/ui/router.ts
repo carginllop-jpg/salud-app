@@ -35,24 +35,31 @@ export function parentOf(route: Route): Route {
   }
 }
 
-let forwardNavigations = 0;
+/** Pantallas desde las que se ha ido avanzando, para volver exactamente a la anterior. */
+const backStack: string[] = [];
 
 export function navigate(route: Route, options: { replace?: boolean } = {}): void {
   const hash = routeHash(route);
+  if (!options.replace) backStack.push(location.hash || "#/");
   if (options.replace) {
     history.replaceState(null, "", hash);
     window.dispatchEvent(new HashChangeEvent("hashchange"));
   } else {
-    forwardNavigations += 1;
     location.hash = hash;
   }
 }
 
-/** Vuelve atrás dentro de la app; si se entró directamente a una pantalla, sube a su pantalla padre. */
+/**
+ * Vuelve a la pantalla anterior (o a la padre si se entró directamente). Se sustituye la entrada del historial en lugar de usar
+ * `history.back()`, que en iOS es asíncrono y retrasa la respuesta al gesto.
+ */
 export function goBack(current: Route): void {
-  if (forwardNavigations > 0) {
-    forwardNavigations -= 1;
-    history.back();
+  let previous = backStack.pop();
+  // Tras un reemplazo (p. ej. ACABADO vuelve a ENTRENE) la pila puede apuntar a la pantalla actual.
+  while (previous !== undefined && previous === (location.hash || "#/")) previous = backStack.pop();
+  if (previous !== undefined) {
+    history.replaceState(null, "", previous);
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
   } else {
     navigate(parentOf(current), { replace: true });
   }

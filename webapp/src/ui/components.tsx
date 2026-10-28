@@ -1,8 +1,10 @@
 import type { ComponentChildren } from "preact";
-import { useRef } from "preact/hooks";
+import { useEffect, useRef } from "preact/hooks";
 import { goBack, type Route } from "./router";
 
 const SWIPE_MIN_DISTANCE = 70;
+/** A partir de este desplazamiento horizontal el gesto se considera de navegación. */
+const SWIPE_LOCK_DISTANCE = 10;
 
 /** Los gestos que empiezan en campos de texto o en filas que se desplazan a los lados no navegan. */
 function ignoresSwipe(target: EventTarget | null): boolean {
@@ -32,6 +34,35 @@ export function Screen(props: {
   children: ComponentChildren;
 }) {
   const start = useRef<{ x: number; y: number } | null>(null);
+  const screen = useRef<HTMLDivElement>(null);
+
+  // En cuanto el gesto es claramente horizontal se bloquea el scroll vertical de iOS. Si no, iOS
+  // arranca un scroll con inercia y el primer toque en la pantalla nueva solo sirve para frenarlo.
+  useEffect(() => {
+    const element = screen.current;
+    if (!element) return;
+    let origin: { x: number; y: number } | null = null;
+    let horizontal = false;
+    const onStart = (event: TouchEvent) => {
+      const touch = event.touches[0];
+      origin = touch && event.touches.length === 1 && !ignoresSwipe(event.target) ? { x: touch.clientX, y: touch.clientY } : null;
+      horizontal = false;
+    };
+    const onMove = (event: TouchEvent) => {
+      const touch = event.touches[0];
+      if (!origin || !touch) return;
+      const dx = Math.abs(touch.clientX - origin.x);
+      const dy = Math.abs(touch.clientY - origin.y);
+      if (!horizontal && dx > SWIPE_LOCK_DISTANCE && dx > dy * 1.5) horizontal = true;
+      if (horizontal && event.cancelable) event.preventDefault();
+    };
+    element.addEventListener("touchstart", onStart, { passive: true });
+    element.addEventListener("touchmove", onMove, { passive: false });
+    return () => {
+      element.removeEventListener("touchstart", onStart);
+      element.removeEventListener("touchmove", onMove);
+    };
+  }, []);
   const right = props.onSwipeRight ?? (props.route ? () => goBack(props.route!) : undefined);
   const left = props.onSwipeLeft;
 
@@ -48,6 +79,7 @@ export function Screen(props: {
 
   return (
     <div
+      ref={screen}
       class="screen"
       data-testid="screen"
       onPointerDown={(event) => {
