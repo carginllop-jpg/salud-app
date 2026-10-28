@@ -143,7 +143,7 @@ describe("planes transcritos", () => {
       "Domingo:descanso",
     ]);
     expect(week.map((day) => day.weekday)).toEqual([1, 2, 3, 4, 5, 6, 0]);
-    expect(week[2]?.activity).toEqual(["NEAT 12.000 pasos"]);
+    expect(week[2]?.activity).toEqual(["NEAT 10.000 pasos · ≈ 100 min caminando"]);
     expect(week[0]?.activity).toEqual(["NEAT 10.000 pasos", "Cardio LISS (100–120 ppm) · 15 min tras comer"]);
   });
 
@@ -210,7 +210,12 @@ describe("semana dinámica", () => {
   });
 
   it("un entrenamiento que no se hizo sigue pendiente y pasa a hoy", () => {
-    expect(keys(29, [done(26, push!)])).toEqual([null, null, pull, null, leg, torso, null]);
+    expect(keys(29, [done(26, push!)])).toEqual([null, push, pull, null, leg, torso, null]);
+  });
+
+  it("los días anteriores sin sesión muestran lo que precede a hoy en el ciclo", () => {
+    // PULL hecho el domingo; hoy miércoles toca LEG: lunes PULL, martes DESCANSO.
+    expect(keys(28, [done(25, pull!)])).toEqual([pull, null, leg, torso, null, null, push]);
   });
 
   it("hoy lleva el siguiente entrenamiento aunque el plan marque descanso", () => {

@@ -198,10 +198,12 @@ function activityValue(plan: TrainingPlan, key: string): string | null {
   return plan.activity.find((item) => item.key === key)?.value ?? null;
 }
 
+/** Pasos en días de descanso (elegido por el usuario; el PDF decía 12.000). ~100 pasos por minuto caminando. */
+export const REST_DAY_ACTIVITY = "NEAT 10.000 pasos · ≈ 100 min caminando";
+
 /** Semana completa según la distribución del PDF: días de entrenamiento y de descanso. */
 export function weekPlan(plan: TrainingPlan = TRAINING): WeekDay[] {
   const trainingSteps = activityValue(plan, "activity.neat-entrenamiento");
-  const restSteps = activityValue(plan, "activity.neat-descanso");
   const cardio = plan.activity.find((item) => item.key === "activity.cardio-liss");
   return plan.weeklySchedule.map((day, index) => {
     const match = /Día\s+(\d+)/.exec(day.value ?? "");
@@ -211,7 +213,7 @@ export function weekPlan(plan: TrainingPlan = TRAINING): WeekDay[] {
           trainingSteps ? `NEAT ${trainingSteps}` : null,
           cardio?.value ? `${cardio.title} · ${cardio.value.replace(/\s+en día de entrenamiento$/, "")} tras comer` : null,
         ]
-      : [restSteps ? `NEAT ${restSteps}` : null];
+      : [REST_DAY_ACTIVITY];
     return {
       key: day.key,
       name: day.title,

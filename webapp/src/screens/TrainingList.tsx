@@ -51,27 +51,29 @@ export function TrainingList(props: { profile: Profile }) {
           const testDay = `${day.weekday}`;
 
           if (!workout) {
-            const past = day.status === "past";
             return (
-              <div key={testDay} data-testid={`rest-${testDay}`} data-today={isToday || undefined} aria-label={`${name}: ${past ? "sin entreno" : "descanso"}`}>
+              <div key={testDay} data-testid={`rest-${testDay}`} data-today={isToday || undefined} aria-label={`${name}: descanso`}>
                 <Card class="rest-card">
                   <div class="row-between">
                     <span class="section-label">{name.toUpperCase()}</span>
                     {isToday ? <Tag text="Hoy" /> : null}
                   </div>
                   <div class="rest-title">DESCANSO</div>
-                  {past ? null : activity(REST_ACTIVITY)}
+                  {activity(REST_ACTIVITY)}
                 </Card>
               </div>
             );
           }
 
           const done = day.status === "done";
+          const past = day.status === "past";
           const pending = day.status === "today";
           const inProgress = pending && current === workout.key;
           const last = store.lastCompletedSession(props.profile.id, workout.key);
           const detail = done
             ? `${workout.exercises.length} ejercicios · hecho`
+            : past
+              ? `${workout.exercises.length} ejercicios · sin registrar`
             : `${workout.exercises.length} ejercicios${last?.finishedAt ? ` · último: ${formatShortDay(new Date(last.finishedAt))}` : ""}`;
           return (
             <button
@@ -83,7 +85,7 @@ export function TrainingList(props: { profile: Profile }) {
               data-workout={workout.dayIndex}
               aria-label={`${name}, ${workout.name}${done ? ", hecho" : ""}${inProgress ? ", en curso" : ""}`}
             >
-              <Card highlighted={pending} class={done ? "done-card" : undefined}>
+              <Card highlighted={pending} class={done || past ? "done-card" : undefined}>
                 <div class="row-between">
                   <span class="section-label">
                     {name.toUpperCase()} · DÍA {workout.dayIndex}
@@ -96,7 +98,7 @@ export function TrainingList(props: { profile: Profile }) {
                 </div>
                 <div class="tile-title">{workout.name}</div>
                 <div class="muted mono small">{detail}</div>
-                {done ? null : activity(TRAINING_ACTIVITY)}
+                {done || past ? null : activity(TRAINING_ACTIVITY)}
               </Card>
             </button>
           );

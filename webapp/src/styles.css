@@ -943,26 +943,9 @@ select:focus {
   background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
-/* Los tres accesos de inicio ocupan al menos dos tercios de la pantalla. */
-.home-tiles {
-  min-height: 67svh;
-}
-
-.home-tiles .tile {
-  flex: 1;
-  padding: 18px 20px;
-}
-
-.home-tiles .tile-title {
-  font-size: 2.3em;
-}
-
-.home-tiles .tile-subtitle {
-  font-size: 0.85em;
-}
-
 .home-tiles .tile-icon {
-  font-size: 1.8em;
+  font-size: 1.9em;
+  line-height: 1;
 }
 
 .recovery-key {
@@ -975,4 +958,8 @@ select:focus {
   word-break: break-all;
   user-select: all;
   -webkit-user-select: all;
+}
+
+.profile-screen {
+  min-height: calc(100svh - env(safe-area-inset-bottom) - 24px);
 }

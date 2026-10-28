@@ -7,11 +7,12 @@ export function ProfileSelect() {
   const store = useStore();
   return (
     <div class="screen">
-      <main class="content content-top">
+      <main class="content content-top profile-screen">
         <SectionLabel text="Perfil" dot />
-        <h1 class="hero">¿Quién entrena hoy?</h1>
+        <h1 class="hero">¿Quién eres?</h1>
         <InstallHint />
-        <div class="stack">
+        {/* Los perfiles van abajo, al alcance del pulgar. */}
+        <div class="stack home-bottom">
           {PROFILES.map((profile) => (
             <button
               key={profile.id}
@@ -29,8 +30,8 @@ export function ProfileSelect() {
               </span>
             </button>
           ))}
+          <p class="footnote">Cada perfil guarda sus entrenamientos y métricas por separado.</p>
         </div>
-        <p class="footnote">Cada perfil guarda sus entrenamientos y métricas por separado.</p>
       </main>
     </div>
   );

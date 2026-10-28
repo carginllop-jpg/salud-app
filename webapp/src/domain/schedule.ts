@@ -6,6 +6,7 @@ import { dayKey } from "./dates";
  * el siguiente entrenamiento (los descansos se saltan), o el que esté EN CURSO. Los días
  * siguientes continúan el ciclo desde hoy, descansos incluidos. Un entrenamiento previsto en un
  * día ya pasado que no se hizo no se pierde: queda pendiente. Sin historial, hoy es el Día 1.
+ * Los días anteriores sin sesión muestran lo que precede a hoy en el ciclo (p. ej. PULL, DESCANSO, LEG).
  */
 
 export interface CompletedWorkout {
@@ -86,6 +87,10 @@ export function buildSchedule(
     return slot;
   };
 
+  const todayDoneKey = byDay.get(dayKey(todayStart))?.workoutKey;
+  const todaySlot = todayDoneKey !== undefined && pattern.indexOf(todayDoneKey) >= 0 ? pattern.indexOf(todayDoneKey) : projectedSlot(todayStart);
+  const slotBefore = (daysBefore: number) => (((todaySlot - daysBefore) % pattern.length) + pattern.length) % pattern.length;
+
   return Array.from({ length: 7 }, (_, offset) => {
     const date = addDays(first, offset);
     const done = byDay.get(dayKey(date));
@@ -93,7 +98,8 @@ export function buildSchedule(
       return { date, weekday: date.getDay(), workoutKey: done.workoutKey, status: "done", sessionId: done.sessionId };
     }
     if (date < todayStart) {
-      return { date, weekday: date.getDay(), workoutKey: null, status: "past", sessionId: null };
+      const workoutKey = pattern[slotBefore(DAYS_BEFORE_TODAY - offset)] ?? null;
+      return { date, weekday: date.getDay(), workoutKey, status: "past", sessionId: null };
     }
     return {
       date,

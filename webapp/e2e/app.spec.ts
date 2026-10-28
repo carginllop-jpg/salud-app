@@ -50,7 +50,7 @@ test("registrar una sesión, ver pesos anteriores y conservar todo al recargar",
   await expect(page.locator('[data-testid^="day-"]')).toHaveCount(4);
   await expect(page.locator('[data-testid^="rest-"]')).toHaveCount(3);
   await expect(page.getByTestId("rest-3")).toContainText("DESCANSO");
-  await expect(page.getByTestId("rest-3")).toContainText("12.000 pasos");
+  await expect(page.getByTestId("rest-3")).toContainText("10.000 pasos");
   await expect(page.getByTestId("day-1")).toContainText("HOY");
   await expect(page.getByTestId("day-1")).toContainText("PUSH");
   await expectNearMiddle(page, "day-1");
