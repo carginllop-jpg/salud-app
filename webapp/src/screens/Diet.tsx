@@ -89,7 +89,7 @@ function FoodLine(props: { food: string; text: string; portion?: string; detail?
 function DessertCard(props: { date: Date }) {
   const swaps = DESSERT_FRUIT_SWAPS.filter((swap) => inSeason(swap.food, props.date));
   return (
-    <div class="card group-card group-fruitVegetable" data-testid="dessert">
+    <div class="card group-card" data-testid="dessert">
       {dessertComponents().map((component, index) => (
         <div key={component.food}>
           {index > 0 ? <Joiner text="+" /> : null}
@@ -195,10 +195,10 @@ export function Diet() {
 
         {/* El postre va después de comida y cena. */}
         {mealKey === "comida" || mealKey === "cena" ? (
-          <>
-            <SectionLabel text="Postre" />
+          <section class="food-group group-dessert" data-testid="group-dessert">
+            <h2 class="group-title">Postre</h2>
             <DessertCard date={today} />
-          </>
+          </section>
         ) : null}
 
         <SectionLabel text="Suplementación · plan original" />
