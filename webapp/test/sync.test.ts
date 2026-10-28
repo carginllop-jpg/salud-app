@@ -1,5 +1,5 @@
 import { IDBFactory } from "fake-indexeddb";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { SaludStore } from "../src/data/store";
 import { CloudSync } from "../src/data/sync";
 
@@ -201,6 +201,30 @@ describe("copia en la nube", () => {
     const fixedB = await CloudSync.open(b.store, { api: "https://sync.test", groupKey, fetcher: server.fetch, now: clock.now });
     await fixedB.connect();
     expect(b.store.metric("carlos", "2026-10-27")?.weightKg).toBe(85);
+  });
+
+  it("una petición colgada no deja la app «pensando»: pasa a sin conexión y se reintenta sola", async () => {
+    const server = new FakeServer();
+    const clock = new Clock();
+    const a = await device(server, clock);
+    await a.cloud.activate();
+    await a.store.saveMetric("carlos", "2026-10-28", 76, null);
+
+    // La wifi se cuelga: las peticiones no responden nunca (salvo que se cancelen).
+    let hang = true;
+    const fetcher = (input: RequestInfo | URL, init: RequestInit = {}) =>
+      hang
+        ? new Promise<Response>((_, reject) => init.signal?.addEventListener("abort", () => reject(new DOMException("abort", "AbortError"))))
+        : server.fetch(input, init);
+    const timing = { requestTimeoutMs: 50, retryMinMs: 100 };
+    const cloud = await CloudSync.open(a.store, { api: "https://sync.test", fetcher, now: clock.now, timing });
+    await cloud.sync();
+    expect(cloud.status.kind).toBe("offline");
+
+    // Vuelve la conexión: el reintento automático sube lo pendiente sin hacer nada.
+    hang = false;
+    await vi.waitFor(() => expect(cloud.status.kind).toBe("ok"), { timeout: 2_000 });
+    expect(cloud.pendingCount).toBe(0);
   });
 
   it("una clave incorrecta no conecta", async () => {

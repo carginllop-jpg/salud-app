@@ -15,6 +15,11 @@ const PULL_LIMIT = 500;
 const SYNC_DELAY_MS = 2_000;
 /** Los cambios pendientes se guardan agrupados, no en cada pulsación. */
 const SAVE_DELAY_MS = 500;
+/** Una petición que no responde en este tiempo se da por perdida (wifi colgada): nunca se queda «pensando». */
+const REQUEST_TIMEOUT_MS = 20_000;
+/** Si falla, se reintenta sola cada vez más espaciado: 15 s, 30 s, 1 min… hasta 5 min. */
+const RETRY_MIN_MS = 15_000;
+const RETRY_MAX_MS = 5 * 60_000;
 
 interface Pending {
   store: DataStoreName;
@@ -105,6 +110,7 @@ export class CloudSync {
   private running: Promise<void> | null = null;
   private again = false;
   private timer: ReturnType<typeof setTimeout> | null = null;
+  private failures = 0;
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
   private seq = 0;
 
@@ -115,6 +121,7 @@ export class CloudSync {
     private readonly fetcher: typeof fetch,
     private readonly now: () => Date,
     private readonly groupKey: string,
+    private readonly timing: { requestTimeoutMs: number; retryMinMs: number },
   ) {
     store.onLocalWrite((writes) => this.track(writes));
     if (state.token) this.status = { kind: "ok" };
@@ -122,7 +129,14 @@ export class CloudSync {
 
   static async open(
     store: SaludStore,
-    options: { api: string; groupKey?: string; fetcher?: typeof fetch; now?: () => Date },
+    options: {
+      api: string;
+      groupKey?: string;
+      fetcher?: typeof fetch;
+      now?: () => Date;
+      /** Solo para pruebas: esperas más cortas. */
+      timing?: { requestTimeoutMs: number; retryMinMs: number };
+    },
   ): Promise<CloudSync> {
     const saved = await store.loadSyncState();
     const state = isState(saved) ? saved : emptyState(null);
@@ -133,6 +147,7 @@ export class CloudSync {
       options.fetcher ?? fetch.bind(globalThis),
       options.now ?? (() => new Date()),
       options.groupKey ?? "",
+      options.timing ?? { requestTimeoutMs: REQUEST_TIMEOUT_MS, retryMinMs: RETRY_MIN_MS },
     );
   }
 
@@ -291,8 +306,11 @@ export class CloudSync {
       await this.pull();
       await this.push();
       this.state.lastSyncAt = this.now().toISOString();
+      this.failures = 0;
       this.setStatus({ kind: "ok" });
     } catch (error) {
+      this.failures += 1;
+      this.schedule(Math.min(RETRY_MAX_MS, this.timing.retryMinMs * 2 ** (this.failures - 1)));
       if (error instanceof SyncError && error.status === 401) {
         this.setStatus({ kind: "error", message: "La clave ya no es válida. Desconecta y recupera con otra clave." });
       } else if (error instanceof SyncError && error.status === 0) {
@@ -398,6 +416,8 @@ export class CloudSync {
 
   private async request<T>(method: string, path: string, body?: unknown, token = this.state.token): Promise<T> {
     let response: Response;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), this.timing.requestTimeoutMs);
     try {
       response = await this.fetcher(`${this.api}${path}`, {
         method,
@@ -406,9 +426,12 @@ export class CloudSync {
           ...(body !== undefined ? { "content-type": "application/json" } : {}),
         },
         body: body !== undefined ? JSON.stringify(body) : undefined,
+        signal: controller.signal,
       });
     } catch {
       throw new SyncError("Sin conexión.", 0);
+    } finally {
+      clearTimeout(timeout);
     }
     if (response.status === 401) throw new SyncError("Clave no válida.", 401);
     if (!response.ok) throw new SyncError(`El servicio respondió ${response.status}. Se reintentará.`, response.status);

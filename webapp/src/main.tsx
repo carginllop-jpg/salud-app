@@ -27,6 +27,10 @@ async function start(): Promise<void> {
         else void cloud.saveNow();
       });
       window.addEventListener("pagehide", () => void cloud.saveNow());
+      // Con la app abierta, también cada 5 minutos: así llega lo que se apunte en otro iPhone.
+      setInterval(() => {
+        if (document.visibilityState === "visible") void cloud.connect();
+      }, 5 * 60_000);
     }
     void requestPersistentStorage();
   } catch (error) {
