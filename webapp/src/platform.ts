@@ -14,11 +14,3 @@ export async function requestPersistentStorage(): Promise<boolean> {
     return false;
   }
 }
-
-export async function isStoragePersisted(): Promise<boolean> {
-  try {
-    return (await navigator.storage?.persisted?.()) === true;
-  } catch {
-    return false;
-  }
-}

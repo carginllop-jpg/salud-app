@@ -278,7 +278,7 @@ test.describe("nube", () => {
   // Con service worker activo, las rutas simuladas de Playwright no ven las peticiones.
   test.use({ serviceWorkers: "block" });
 
-  test("Ajustes → Nube: activar muestra la clave y sube los datos", async ({ page }) => {
+  test("Ajustes → Nube: activar sube los datos y solo muestra el estado", async ({ page }) => {
     // Servicio simulado: no se toca la nube real en las pruebas.
     const pushed: unknown[] = [];
     await page.route("https://health-tracker-sync.health-tracker-sync.workers.dev/**", async (route) => {
@@ -299,8 +299,8 @@ test.describe("nube", () => {
     await page.getByTestId("save-today").click();
     await page.goto("./#/settings");
     await page.getByTestId("cloud-activate").click();
-    await expect(page.getByTestId("cloud-key-value")).toHaveText("T".repeat(43));
     await expect(page.getByTestId("cloud-status")).toContainText("Al día");
+    await expect(page.getByTestId("cloud-sync")).toHaveCount(0);
     expect(pushed.length).toBeGreaterThan(0);
   });
 });
