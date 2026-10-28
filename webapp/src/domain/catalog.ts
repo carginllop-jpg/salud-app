@@ -286,15 +286,23 @@ const FOOD_RENAMES: Record<string, string> = {
   "Carne roja / pescado azul": "Ternera / Cerdo / Salmón",
 };
 
-/** Pautas añadidas, más cortas que en el plan original. */
-const GUIDELINE_TITLES: Record<string, string> = {
+/** Títulos más cortos que en el plan original: pautas añadidas y tomas de suplementos. */
+const NOTE_TITLES: Record<string, string> = {
   "guideline.salsas": "Salsas sin kcal, con moderación.",
   "guideline.carne-roja": "Carne roja, mínimo 3 veces por semana.",
   "guideline.huevo": "Mínimo 1 huevo entero al día.",
   "guideline.cafe-te": "Café y té libres, sin azúcar ni leche.",
   "guideline.sal": "Sal en todas las comidas.",
   "guideline.mantequilla-frutos-secos": "Crema de frutos secos en vez de enteros, sin azúcar ni aceite.",
+  "supplement.comida-1": "Desayuno",
+  "supplement.comida-2": "Comida",
+  "supplement.comida-4": "Cena",
 };
+
+/** Suplementos que no se muestran: tomas sin nada y el agua intraentreno, que ya está en Hidratación. */
+function isHiddenNote(note: DietNoteSeed): boolean {
+  return note.section === "supplement" && (note.value === "" || note.key === "supplement.intra-entreno");
+}
 
 /** Verduras de hoja verde y similares que se muestran como opciones debajo. */
 export const GREEN_VEGETABLE_OPTIONS = "Espinaca, brócoli, judía verde, calabacín…";
@@ -302,12 +310,14 @@ export const GREEN_VEGETABLE_OPTIONS = "Espinaca, brócoli, judía verde, calaba
 /**
  * Añadidos del usuario al plan original (el JSON lo comparte la app nativa y no se toca):
  * kiwi, plátano y sandía o melón (en temporada) como fruta alternativa, opciones de verdura de hoja verde
- * y pautas más cortas.
+ * pautas más cortas y solo los suplementos con toma.
  */
 function withUserAdditions(plan: DietPlan): DietPlan {
   return {
     ...plan,
-    notes: plan.notes.map((note) => (GUIDELINE_TITLES[note.key] ? { ...note, title: GUIDELINE_TITLES[note.key]! } : note)),
+    notes: plan.notes
+      .filter((note) => !isHiddenNote(note))
+      .map((note) => (NOTE_TITLES[note.key] ? { ...note, title: NOTE_TITLES[note.key]! } : note)),
     meals: plan.meals.map((meal) => ({
       ...meal,
       categories: meal.categories.map((category) => {

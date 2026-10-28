@@ -355,3 +355,15 @@ describe("nombres de alimentos", () => {
     expect(foodEmoji("Ternera / Cerdo / Salmón")).toBe("🥩");
   });
 });
+
+describe("suplementación", () => {
+  it("solo muestra tomas con valor, con el nombre de la comida y sin el agua intraentreno", () => {
+    const supplements = DIET.notes.filter((note) => note.section === "supplement");
+    expect(supplements.map((note) => `${note.title}: ${note.value}`)).toEqual([
+      "Desayuno: 1 g omega 3 + 4000 UI vit D",
+      "Comida: 1 g omega 3",
+      "Cena: 1 g omega 3",
+      "Post entreno: 5 g creatina",
+    ]);
+  });
+});
