@@ -101,6 +101,51 @@ test("EN CURSO solo con datos, pasa a HOY y la semana se reorganiza", async ({ p
   await expect(page.getByTestId("tile-training")).toHaveCount(0);
 });
 
+test("sesión: reps por defecto, peso anterior, +15 %, porcentaje y acabados al final", async ({ page }) => {
+  await page.goto("./");
+  await chooseProfile(page, "cristian");
+  await page.getByTestId("tile-training").click();
+  await page.getByTestId("day-1").click();
+  // Repeticiones: el máximo de la serie (S1 7–9 → 9); al poner el peso la serie queda anotada.
+  await expect(page.getByTestId("reps-0-1")).toHaveValue("9");
+  await expect(page.getByTestId("session-percent")).toHaveText("0 %");
+  for (const set of [1, 2, 3]) await page.getByTestId(`weight-0-${set}`).fill("80");
+  await page.getByTestId("session-percent").click();
+  await expect(page.getByTestId("session-percent")).not.toHaveText("0 %");
+  // El ejercicio acabado se va al final.
+  await expect(page.locator('[data-testid^="card-"]').last()).toHaveAttribute("data-testid", "card-0");
+  await page.getByTestId("finish").click();
+
+  // Desde el historial, la sesión se corrige; el peso anterior se puede pulsar para usarlo hoy.
+  await page.clock.setFixedTime(new Date(2026, 9, 26, 12));
+  await page.getByTestId("open-history").click();
+  await page.locator(".list-main").first().click();
+  await expect(page.getByTestId("weight-0-1")).toHaveValue("80");
+  await page.getByTestId("weight-0-1").fill("85");
+  await expect(page.getByTestId("weight-0-1")).toHaveValue("85");
+});
+
+test("peso anterior pulsable y máximo +15 %", async ({ page }) => {
+  await page.goto("./");
+  await chooseProfile(page, "cristian");
+  await page.getByTestId("tile-training").click();
+  await page.getByTestId("day-1").click();
+  await page.getByTestId("weight-0-1").fill("80");
+  await page.getByTestId("finish").click();
+  // Otro día toca PUSH de nuevo: el peso anterior sale como referencia.
+  await page.clock.setFixedTime(new Date(2026, 10, 2, 10));
+  await page.goto("./#/training");
+  await page.locator('[data-workout="1"]').last().click();
+  await expect(page.getByTestId("previous-0-1")).toHaveText("80");
+  await page.getByTestId("previous-0-1").click();
+  await expect(page.getByTestId("weight-0-1")).toHaveValue("80");
+  await expect(page.getByTestId("previous-0-1")).toHaveClass(/previous-used/);
+  await page.getByTestId("weight-0-1").fill("93");
+  await expect(page.locator(".set-error").first()).toContainText("Máximo +15 %");
+  await page.getByTestId("weight-0-1").fill("92");
+  await expect(page.locator(".set-error")).toHaveCount(0);
+});
+
 test("ACABADO sin series anotadas o con una a medias muestra el motivo", async ({ page }) => {
   await page.goto("./");
   await chooseProfile(page, "cristian");
@@ -109,6 +154,7 @@ test("ACABADO sin series anotadas o con una a medias muestra el motivo", async (
   await page.getByTestId("finish").click();
   await expect(page.getByTestId("finish-error")).toContainText("al menos una serie");
   await page.getByTestId("weight-0-1").fill("40");
+  await page.getByTestId("reps-0-1").fill("");
   await page.getByTestId("finish").click();
   await expect(page.getByTestId("finish-error")).toContainText("le falta peso o repeticiones");
 });

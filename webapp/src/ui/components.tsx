@@ -32,6 +32,8 @@ export function Screen(props: {
   onSwipeLeft?: () => void;
   swipeRightLabel?: string;
   swipeLeftLabel?: string;
+  /** Algo pequeño a la derecha del título (p. ej. el porcentaje de la sesión). */
+  titleAside?: ComponentChildren;
   /** Contenido que se queda fijo arriba al hacer scroll. */
   subheader?: ComponentChildren;
   contentClass?: string;
@@ -164,7 +166,14 @@ export function Screen(props: {
         ) : null}
       </nav>
       <main ref={main} class={`content${props.contentClass ? ` ${props.contentClass}` : ""}`}>
-        {props.hideTitle ? null : <h1 class="page-title">{props.title}</h1>}
+        {props.hideTitle ? null : props.titleAside ? (
+          <div class="title-row">
+            <h1 class="page-title">{props.title}</h1>
+            {props.titleAside}
+          </div>
+        ) : (
+          <h1 class="page-title">{props.title}</h1>
+        )}
         {props.children}
       </main>
     </div>

@@ -148,6 +148,167 @@ export function exercisePhoto(exerciseKey: string): string | undefined {
   return file ? PHOTO_FILES[file] : undefined;
 }
 
+/**
+ * Claves de técnica de cada ejercicio, que se ven al pulsar la «i». Van por la clave sin el día,
+ * como las fotos, así que un ejercicio repetido en varios días comparte recomendaciones.
+ */
+const EXERCISE_TIPS: Record<string, readonly string[]> = {
+  "press-inclinado-mc": [
+    "Banco a 30–45°: escápulas juntas y hacia abajo, sin arquear la zona lumbar.",
+    "Codos a unos 45° del tronco, nunca abiertos en cruz.",
+    "Baja controlado hasta notar el estiramiento del pecho y sube sin chocar las mancuernas.",
+  ],
+  "press-plano-mp": [
+    "Coloca el banco para que la barra baje a la altura del esternón.",
+    "Escápulas retraídas y pies firmes en el suelo; glúteos siempre apoyados.",
+    "Codos a 45–60°; baja en 2 segundos y empuja sin bloquear los codos de golpe.",
+  ],
+  "elevaciones-laterales-mc": [
+    "Codos ligeramente flexionados y sube hasta la altura de los hombros, no más.",
+    "Lleva las mancuernas hacia fuera, no hacia arriba: piensa en alejarlas del cuerpo.",
+    "Sin balanceo: si tienes que impulsarte con el tronco, baja el peso.",
+  ],
+  "contractora": [
+    "Ajusta el asiento para que las asas queden a la altura del pecho.",
+    "Pecho alto y escápulas pegadas al respaldo durante toda la serie.",
+    "Codos un poco flexionados y fijos; aprieta 1 segundo con las manos juntas.",
+  ],
+  "elevaciones-unilaterales-polea": [
+    "Polea baja al lado contrario del brazo que trabaja; el cable cruza por delante.",
+    "Sube hasta la altura del hombro con el codo ligeramente flexionado.",
+    "Baja lento: la polea mantiene la tensión abajo, aprovéchala.",
+  ],
+  "press-militar-maquina": [
+    "Espalda pegada al respaldo y abdomen firme, sin arquear la zona lumbar.",
+    "Asas a la altura de la barbilla al empezar; codos ligeramente por delante del cuerpo.",
+    "Sube sin bloquear del todo los codos y baja controlado.",
+  ],
+  "press-frances-mc": [
+    "Codos apuntando al techo y quietos: solo se mueven los antebrazos.",
+    "Baja las mancuernas junto a las orejas hasta notar el estiramiento del tríceps.",
+    "Extiende sin bloquear de golpe y sin abrir los codos.",
+  ],
+  "extension-unilateral-polea": [
+    "Codo pegado al costado y quieto durante todo el recorrido.",
+    "Estira el brazo del todo abajo y aprieta el tríceps 1 segundo.",
+    "Sube despacio hasta unos 90°, sin dejar que el codo se vaya hacia delante.",
+  ],
+  "pull-over-cuerda": [
+    "Inclínate un poco hacia delante con la espalda neutra y los brazos casi rectos.",
+    "Tira con los dorsales: lleva la cuerda en arco hasta los muslos.",
+    "Sube hasta notar el estiramiento sin encoger los hombros.",
+  ],
+  "remo-en-t": [
+    "Espalda neutra y rodillas flexionadas; torso a unos 45°.",
+    "Tira llevando los codos hacia atrás y pegados al cuerpo, hacia el ombligo.",
+    "Junta las escápulas arriba y baja estirando sin redondear la espalda.",
+  ],
+  "jalon-bilateral-maquina": [
+    "Pecho alto y ligera inclinación atrás; muslos bien sujetos.",
+    "Empieza bajando los hombros y luego tira con los codos hacia abajo.",
+    "Sube controlado hasta estirar del todo los dorsales.",
+  ],
+  "remo-dorian-maquina-discos": [
+    "Pecho apoyado y espalda neutra; no despegues el torso del soporte.",
+    "Tira con los codos hacia la cadera, no hacia los hombros.",
+    "Pausa breve arriba juntando las escápulas y baja en 2 segundos.",
+  ],
+  "remo-gironda-agarre-ancho": [
+    "Espalda recta y torso casi vertical; no te balancees para tirar.",
+    "Lleva la barra al pecho con los codos abiertos.",
+    "Estira los brazos delante sin redondear la zona lumbar.",
+  ],
+  "curl-bayesian": [
+    "De espaldas a la polea, con el brazo estirado por detrás del cuerpo.",
+    "Codo fijo en esa posición: solo se mueve el antebrazo.",
+    "Sube hasta contraer del todo y baja lento aprovechando el estiramiento.",
+  ],
+  "curl-biceps-barra": [
+    "Codos pegados al cuerpo; no los adelantes al subir.",
+    "Sin balanceo: glúteos y abdomen apretados.",
+    "Baja en 2 segundos hasta estirar casi del todo el brazo.",
+  ],
+  "adductor-maquina": [
+    "Espalda apoyada en el respaldo y cadera bien atrás en el asiento.",
+    "Cierra las piernas con fuerza y aguanta 1 segundo juntas.",
+    "Abre despacio hasta un estiramiento cómodo, sin rebotar.",
+  ],
+  "femoral-sentado": [
+    "Rodilla alineada con el eje de la máquina y el muslo bien sujeto.",
+    "Flexiona todo lo que puedas, con los pies en flexión (puntas hacia ti).",
+    "Vuelve despacio sin dejar caer el peso.",
+  ],
+  "extension-cuadriceps": [
+    "Rodilla alineada con el eje de la máquina y espalda pegada al respaldo.",
+    "Extiende hasta casi bloquear y aprieta el cuádriceps 1 segundo.",
+    "Baja controlado hasta unos 90°.",
+  ],
+  "sentadilla-bulgara": [
+    "Pie de delante lo bastante adelantado para que el talón no se levante.",
+    "Torso ligeramente inclinado y bajada vertical, con la rodilla en línea con el pie.",
+    "Empuja con el talón de la pierna de delante; la de atrás solo apoya.",
+  ],
+  "prensa-vertical": [
+    "Zona lumbar y glúteos pegados al respaldo en todo el recorrido.",
+    "Pies a la anchura de la cadera, con las rodillas en línea con los pies.",
+    "Baja hasta donde no se despegue la cadera y empuja sin bloquear las rodillas.",
+  ],
+  "femoral-tumbado": [
+    "Cadera pegada al banco: que no se levante al subir.",
+    "Sube los talones hacia el glúteo y aprieta arriba.",
+    "Baja en 2–3 segundos sin dejar que el peso caiga.",
+  ],
+  "gemelo-sentado": [
+    "Almohadilla sobre la parte baja del muslo, cerca de la rodilla.",
+    "Baja el talón al máximo y aguanta 1 segundo en estiramiento.",
+    "Sube de puntillas del todo; sin rebotes.",
+  ],
+  "gemelo-de-pie": [
+    "Rodillas casi estiradas pero sin bloquear.",
+    "Baja el talón al máximo y haz una pausa abajo.",
+    "Sube de puntillas del todo, sobre el dedo gordo, y aprieta arriba.",
+  ],
+  "jalon-inclinado-espalda-alta": [
+    "Inclina el torso hacia atrás y mantén el pecho alto.",
+    "Tira hacia la parte alta del pecho con los codos abiertos.",
+    "Junta las escápulas al final y sube despacio.",
+  ],
+  "press-inclinado-multipower": [
+    "Banco a 30°: la barra debe bajar a la parte alta del pecho.",
+    "Escápulas retraídas y sin arquear en exceso la zona lumbar.",
+    "Codos a unos 45°; baja controlado y empuja sin bloquear de golpe.",
+  ],
+  "remo-unilateral-maquina-neutro": [
+    "Pecho apoyado y tronco quieto: no gires para ayudarte.",
+    "Agarre neutro: tira con el codo pegado al cuerpo hacia la cadera.",
+    "Estira del todo delante dejando que la escápula se adelante.",
+  ],
+  "press-plano-mc": [
+    "Escápulas juntas y hacia abajo; pies firmes en el suelo.",
+    "Codos a unos 45° del tronco.",
+    "Baja hasta notar el estiramiento del pecho y sube juntando las mancuernas sin chocarlas.",
+  ],
+  "elevaciones-cruzifix": [
+    "De pie entre las dos poleas bajas; cada mano coge el cable del lado contrario.",
+    "Sube abriendo los brazos en forma de Y hasta la altura de los hombros.",
+    "Codos ligeramente flexionados y bajada lenta.",
+  ],
+  "face-pull": [
+    "Polea a la altura de los ojos y cuerda con agarre neutro.",
+    "Tira hacia la cara separando las manos, con los codos altos.",
+    "Termina rotando: puños hacia arriba y atrás, como un doble bíceps.",
+  ],
+  "cruces-polea-sentado": [
+    "Espalda pegada al respaldo y pecho alto.",
+    "Codos ligeramente flexionados y fijos; junta las manos delante del pecho.",
+    "Abre despacio hasta notar el estiramiento sin que los hombros se adelanten.",
+  ],
+};
+
+export function exerciseTips(exerciseKey: string): readonly string[] {
+  return EXERCISE_TIPS[exerciseKey.slice(exerciseKey.indexOf(".") + 1)] ?? [];
+}
+
 export function buildTrainingPlan(seed: TrainingSeed): TrainingPlan {
   const workouts = [...seed.workouts]
     .sort((a, b) => a.dayIndex - b.dayIndex)

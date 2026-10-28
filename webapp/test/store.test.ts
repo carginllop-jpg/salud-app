@@ -90,6 +90,15 @@ describe("entrenamientos", () => {
     ]);
   });
 
+  it("al corregir una sesión antigua, la referencia es la sesión anterior a ella, no una posterior", async () => {
+    const { store, clock } = await openStore();
+    await completeSession(store, clock, "cristian", "d1", [[60, 10]]);
+    const middle = await completeSession(store, clock, "cristian", "d1", [[70, 9]]);
+    await completeSession(store, clock, "cristian", "d1", [[80, 8]]);
+    const previous = store.previousSets("cristian", firstExerciseKey("d1"), false, middle.id);
+    expect(previous.map((set) => set.weightKg)).toEqual([60]);
+  });
+
   it("reutiliza el borrador del día en lugar de crear otro", async () => {
     const { store } = await openStore();
     const draft = store.openSession("cristian", "d2");

@@ -1,10 +1,11 @@
+import type { TargetedFocusEvent } from "preact";
 import { useState } from "preact/hooks";
-import { exercisePhoto, INTENSITY_LABELS, MUSCLE_GROUP_LABELS, workoutByKey, type ExerciseTemplate } from "../domain/catalog";
+import { exercisePhoto, exerciseTips, INTENSITY_LABELS, MUSCLE_GROUP_LABELS, workoutByKey, type ExerciseTemplate } from "../domain/catalog";
 import { formatLongDay } from "../domain/dates";
-import { editableNumber, formatNumber, fromKilograms, parseDecimal, parseInteger, round, toKilograms } from "../domain/numbers";
+import { editableNumber, fromKilograms, parseDecimal, parseInteger, round, toKilograms } from "../domain/numbers";
 import { repsLabel } from "../domain/planning";
 import type { Profile, Session, SetEntry, SetLog, WeightUnit } from "../domain/types";
-import { ValidationError } from "../domain/validation";
+import { validateWeightIncrease, ValidationError } from "../domain/validation";
 import type { SaludStore } from "../data/store";
 import { useStore } from "../ui/context";
 import { Card, Empty, Screen, Tag } from "../ui/components";
@@ -23,15 +24,15 @@ const HIDDEN_NOTES = new Set(["Trabajo pesado y analítico.", "RIR 0 (fallo)."])
 const rowKey = (exerciseKey: string, setNumber: number) => `${exerciseKey}|${setNumber}`;
 
 /**
- * Textos iniciales de cada serie: lo ya anotado en esta sesión y, si no hay nada, las repeticiones
- * de la última vez, para no tener que escribirlas si se repite lo mismo. Solo se guardan al anotar el peso.
+ * Textos iniciales de cada serie: lo ya anotado en esta sesión y, si no hay nada, el máximo de repeticiones
+ * de la serie (15 en 12–15), que queda anotado al poner el peso. Se puede cambiar.
  */
 function initialTexts(store: SaludStore, session: Session, unit: WeightUnit): Record<string, RowText> {
   const texts: Record<string, RowText> = {};
   for (const exercise of workoutByKey(session.workoutKey)?.exercises ?? []) {
-    const usedAlternative = store.exerciseLog(session.id, exercise.key)?.usedAlternative ?? false;
-    for (const set of store.previousSets(session.profileId, exercise.key, usedAlternative, session.id)) {
-      if (set.reps !== null) texts[rowKey(exercise.key, set.setNumber)] = { weight: "", reps: String(set.reps) };
+    for (const target of exercise.targets) {
+      const reps = target.repsMax ?? target.repsMin;
+      if (reps !== null) texts[rowKey(exercise.key, target.setNumber)] = { weight: "", reps: String(reps) };
     }
   }
   for (const set of store.setsForSession(session.id)) {
@@ -67,6 +68,9 @@ export function Workout(props: { profile: Profile; sessionId: string }) {
   const [texts, setTexts] = useState<Record<string, RowText>>(() => (session ? initialTexts(store, session, unit) : {}));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [finishError, setFinishError] = useState<string | null>(null);
+  // Orden de los ejercicios: los acabados van al final. Solo se recoloca al salir de una tarjeta,
+  // para que no se mueva mientras se escribe.
+  const [order, setOrder] = useState<string[]>(() => (session ? exerciseOrder(store, session) : []));
 
   const route = { name: "workout", sessionId: props.sessionId } as const;
   const workout = session ? workoutByKey(session.workoutKey) : undefined;
@@ -79,13 +83,21 @@ export function Workout(props: { profile: Profile; sessionId: string }) {
   }
 
   const setsByKey = new Map(store.setsForSession(session.id).map((set) => [rowKey(set.exerciseKey, set.setNumber), set]));
+  const settle = () => setOrder(exerciseOrder(store, session));
+  const percent = sessionPercent(workout.exercises, setsByKey);
 
   const updateField = (exerciseKey: string, setNumber: number, field: keyof RowText, value: string) => {
     const key = rowKey(exerciseKey, setNumber);
     const next = { ...(texts[key] ?? EMPTY_ROW), [field]: value };
     setTexts((all) => ({ ...all, [key]: next }));
     try {
-      void store.saveSet(session.id, exerciseKey, setNumber, parseRow(next, unit));
+      const entry = parseRow(next, unit);
+      if (field === "weight" && entry.weightKg !== null) {
+        const usedAlternative = store.exerciseLog(session.id, exerciseKey)?.usedAlternative ?? false;
+        const previous = store.previousSets(session.profileId, exerciseKey, usedAlternative, session.id);
+        validateWeightIncrease(entry.weightKg, previous.flatMap((set) => (set.weightKg === null ? [] : [set.weightKg])), unit);
+      }
+      void store.saveSet(session.id, exerciseKey, setNumber, entry);
       setErrors((current) => {
         if (!(key in current)) return current;
         const rest = { ...current };
@@ -109,7 +121,15 @@ export function Workout(props: { profile: Profile; sessionId: string }) {
 
   const completed = session.status === "completed";
   return (
-    <Screen title={workout.title} route={route}>
+    <Screen
+      title={workout.title}
+      route={route}
+      titleAside={
+        <span class="session-percent" data-testid="session-percent">
+          {percent} %
+        </span>
+      }
+    >
       <div class="row-between">
         <span class="section-label">
           {completed ? null : <span class="dot" aria-hidden="true" />}
@@ -119,7 +139,11 @@ export function Workout(props: { profile: Profile; sessionId: string }) {
       </div>
       {completed ? <p class="footnote">Sesión terminada: puedes corregirla; se guarda sola.</p> : null}
 
-      {workout.exercises.map((exercise, index) => (
+      {order.flatMap((key) => {
+        const index = workout.exercises.findIndex((exercise) => exercise.key === key);
+        const exercise = workout.exercises[index];
+        return exercise ? [{ exercise, index }] : [];
+      }).map(({ exercise, index }) => (
         <ExerciseCard
           key={exercise.key}
           index={index}
@@ -132,6 +156,7 @@ export function Workout(props: { profile: Profile; sessionId: string }) {
           errors={errors}
           setsByKey={setsByKey}
           onField={updateField}
+          onSettle={settle}
         />
       ))}
 
@@ -143,7 +168,6 @@ export function Workout(props: { profile: Profile; sessionId: string }) {
       <button class="primary-button finish-button" onClick={finish} data-testid="finish">
         ACABADO
       </button>
-      <p class="footnote">Todo se guarda al momento en el iPhone, también sin conexión.</p>
     </Screen>
   );
 }
@@ -159,6 +183,7 @@ function ExerciseCard(props: {
   errors: Record<string, string>;
   setsByKey: Map<string, SetLog>;
   onField: (exerciseKey: string, setNumber: number, field: keyof RowText, value: string) => void;
+  onSettle: () => void;
 }) {
   const { exercise, store, session, unit } = props;
   const usedAlternative = store.exerciseLog(session.id, exercise.key)?.usedAlternative ?? false;
@@ -170,9 +195,15 @@ function ExerciseCard(props: {
   );
   const rowCount = Math.max(exercise.targets.length, existingMax);
   const [showInfo, setShowInfo] = useState(false);
+  // Al salir de la tarjeta (a otra o fuera), los ejercicios acabados se van al final.
+  const leave = (event: TargetedFocusEvent<HTMLDivElement>) => {
+    const next = event.relatedTarget as Node | null;
+    if (!next || !event.currentTarget.contains(next)) props.onSettle();
+  };
 
   return (
-    <Card class="exercise">
+    <div onFocusOut={leave} data-testid={`card-${props.index}`}>
+      <Card class="exercise">
       <div class="row-between row-top">
         <div>
           <p class="exercise-group" data-testid="exercise-group">
@@ -193,12 +224,20 @@ function ExerciseCard(props: {
         />
       ) : null}
 
+      <div class="set-row set-head mono" aria-hidden="true">
+        <span />
+        <span>ANTERIOR</span>
+        <span>HOY ({unit.toUpperCase()})</span>
+        <span>REPS</span>
+      </div>
       {Array.from({ length: rowCount }, (_, offset) => offset + 1).map((setNumber) => {
         const key = rowKey(exercise.key, setNumber);
         const target = exercise.targets[setNumber - 1];
         const text = props.texts[key] ?? EMPTY_ROW;
         const done = props.setsByKey.get(key)?.completed ?? false;
         const previousSet = previousBySet.get(setNumber);
+        const previousWeight =
+          previousSet?.weightKg != null ? editableNumber(round(fromKilograms(previousSet.weightKg, unit), 2)) : null;
         const id = `${props.index}-${setNumber}`;
         return (
           <div class="set-block" key={key}>
@@ -207,11 +246,28 @@ function ExerciseCard(props: {
                 <strong>S{setNumber}</strong>
                 <span class={target?.type === "restPause" ? "accent" : "muted"}>{target ? repsLabel(target, true) : "—"}</span>
               </div>
+              <button
+                class={`previous-weight mono${previousWeight !== null && text.weight === previousWeight ? " previous-used" : ""}`}
+                disabled={previousWeight === null}
+                onClick={() => {
+                  if (previousWeight === null) return;
+                  props.onField(exercise.key, setNumber, "weight", previousWeight);
+                  props.onSettle();
+                }}
+                aria-label={
+                  previousWeight === null
+                    ? `Sin peso anterior, serie ${setNumber}`
+                    : `Usar el peso anterior, ${previousWeight} ${unit}, serie ${setNumber}`
+                }
+                data-testid={`previous-${id}`}
+              >
+                {previousWeight ?? "—"}
+              </button>
               <input
                 class="num-input"
                 inputMode="decimal"
                 autoComplete="off"
-                placeholder={previousSet?.weightKg != null ? formatNumber(round(fromKilograms(previousSet.weightKg, unit), 2)) : unit}
+                placeholder={unit}
                 value={text.weight}
                 onInput={(event) => props.onField(exercise.key, setNumber, "weight", event.currentTarget.value)}
                 aria-label={`Peso, serie ${setNumber}, en ${unit}`}
@@ -221,7 +277,7 @@ function ExerciseCard(props: {
                 class="num-input"
                 inputMode="numeric"
                 autoComplete="off"
-                placeholder={previousSet?.reps != null ? String(previousSet.reps) : "reps"}
+                placeholder="reps"
                 value={text.reps}
                 onInput={(event) => props.onField(exercise.key, setNumber, "reps", event.currentTarget.value)}
                 aria-label={`Repeticiones, serie ${setNumber}`}
@@ -232,11 +288,33 @@ function ExerciseCard(props: {
           </div>
         );
       })}
-    </Card>
+      </Card>
+    </div>
   );
 }
 
-/** Hoja de «i»: foto de cómo se hace, método de intensidad, nota del plan y alternativa si duele. */
+/** Acabado: todas las series del plan con peso y repeticiones. */
+function exerciseDone(exercise: ExerciseTemplate, setsByKey: Map<string, SetLog>): boolean {
+  return exercise.targets.every((target) => setsByKey.get(rowKey(exercise.key, target.setNumber))?.completed === true);
+}
+
+/** Claves de los ejercicios en el orden del plan, con los acabados al final. */
+function exerciseOrder(store: SaludStore, session: Session): string[] {
+  const exercises = workoutByKey(session.workoutKey)?.exercises ?? [];
+  const setsByKey = new Map(store.setsForSession(session.id).map((set) => [rowKey(set.exerciseKey, set.setNumber), set]));
+  const done = (exercise: ExerciseTemplate) => exerciseDone(exercise, setsByKey);
+  return [...exercises.filter((exercise) => !done(exercise)), ...exercises.filter(done)].map((exercise) => exercise.key);
+}
+
+/** Porcentaje de series del plan ya anotadas con peso y repeticiones. */
+function sessionPercent(exercises: readonly ExerciseTemplate[], setsByKey: Map<string, SetLog>): number {
+  const targets = exercises.flatMap((exercise) => exercise.targets.map((target) => rowKey(exercise.key, target.setNumber)));
+  if (targets.length === 0) return 0;
+  const done = targets.filter((key) => setsByKey.get(key)?.completed === true).length;
+  return Math.round((done / targets.length) * 100);
+}
+
+/** Hoja de «i»: foto de cómo se hace, claves de técnica, método de intensidad, nota del plan y alternativa si duele. */
 function ExerciseInfo(props: {
   exercise: ExerciseTemplate;
   usedAlternative: boolean;
@@ -246,6 +324,8 @@ function ExerciseInfo(props: {
   const { exercise } = props;
   const photo = exercisePhoto(exercise.key);
   const note = exercise.notes && !HIDDEN_NOTES.has(exercise.notes) ? exercise.notes : null;
+  const tips = exerciseTips(exercise.key);
+  const [photoLoaded, setPhotoLoaded] = useState(false);
   return (
     <div class="sheet-backdrop" role="dialog" aria-modal="true" aria-label={exercise.name} onClick={props.onClose} data-testid="exercise-info">
       <div class="sheet" onClick={(event) => event.stopPropagation()}>
@@ -253,7 +333,34 @@ function ExerciseInfo(props: {
           <p class="exercise-group">{MUSCLE_GROUP_LABELS[exercise.muscleGroup]}</p>
           <h3 class="exercise-name">{exercise.name}</h3>
         </div>
-        {photo ? <img class="exercise-photo" src={photo} alt={`Cómo se hace: ${exercise.name}`} /> : null}
+        {photo ? (
+          <div class="exercise-photo-box">
+            {/* El GIF se descarga la primera vez que se abre: mientras tanto, «Cargando imagen…». */}
+            {photoLoaded ? null : (
+              <p class="photo-loading" data-testid="photo-loading">
+                Cargando imagen
+                <span class="loading-dots" aria-hidden="true">
+                  <span>.</span>
+                  <span>.</span>
+                  <span>.</span>
+                </span>
+              </p>
+            )}
+            <img
+              class={`exercise-photo${photoLoaded ? "" : " photo-pending"}`}
+              src={photo}
+              alt={`Cómo se hace: ${exercise.name}`}
+              onLoad={() => setPhotoLoaded(true)}
+            />
+          </div>
+        ) : null}
+        {tips.length > 0 ? (
+          <ul class="exercise-tips" data-testid="exercise-tips">
+            {tips.map((tip) => (
+              <li key={tip}>{tip}</li>
+            ))}
+          </ul>
+        ) : null}
         {exercise.intensityMethod ? <p class="strong">{INTENSITY_LABELS[exercise.intensityMethod]}</p> : null}
         {note ? <p>{note}</p> : null}
         {exercise.painAlternative ? (

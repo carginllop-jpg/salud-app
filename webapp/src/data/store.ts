@@ -367,8 +367,11 @@ export class SaludStore {
 
   /** Series de la sesión completada más reciente del mismo perfil, ejercicio y variante. */
   previousSets(profileId: ProfileId, exerciseKey: string, usedAlternative: boolean, excludingSessionId: string | null): SetLog[] {
+    const current = excludingSessionId ? this.sessions.get(excludingSessionId) : undefined;
+    const before = current?.status === "completed" ? current.finishedAt : null;
     for (const session of this.completedSessions(profileId)) {
       if (session.id === excludingSessionId) continue;
+      if (before && (session.finishedAt ?? "") >= before) continue;
       const log = this.exerciseLog(session.id, exerciseKey);
       if (!log || log.usedAlternative !== usedAlternative) continue;
       const sets = this.setsForSession(session.id).filter(

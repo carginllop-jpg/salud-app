@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DESSERT_FRUIT_SWAPS, DIET, dessertComponents, foodEmoji, inSeason, seasonalAlternatives, supplementsForMeal, TRAINING, weekPlan, workoutByKey } from "../src/domain/catalog";
+import { DESSERT_FRUIT_SWAPS, DIET, dessertComponents, exerciseTips, foodEmoji, inSeason, seasonalAlternatives, supplementsForMeal, TRAINING, weekPlan, workoutByKey } from "../src/domain/catalog";
 import { formatLongDay } from "../src/domain/dates";
 import { buildSchedule } from "../src/domain/schedule";
 import { parseDecimal, parseInteger, toKilograms } from "../src/domain/numbers";
@@ -24,6 +24,7 @@ import {
   validateLiftedWeight,
   validateReps,
   validateSealEquivalent,
+  validateWeightIncrease,
 } from "../src/domain/validation";
 
 describe("fechas", () => {
@@ -353,6 +354,22 @@ describe("nombres de alimentos", () => {
     expect(foodEmoji("Avena")).toBe("🥣");
     expect(foodEmoji("Pechuga / Merluza")).toBe("🍗");
     expect(foodEmoji("Ternera / Cerdo / Salmón")).toBe("🥩");
+  });
+});
+
+describe("sesión", () => {
+  it("el peso no sube más de un 15 % sobre el máximo de la sesión anterior", () => {
+    expect(() => validateWeightIncrease(92, [80, 75])).not.toThrow();
+    expect(() => validateWeightIncrease(92.5, [80, 75])).toThrow("Máximo +15 % sobre la sesión anterior: 92 kg.");
+    expect(() => validateWeightIncrease(500, [])).not.toThrow();
+  });
+
+  it("todos los ejercicios tienen claves de técnica para la «i»", () => {
+    for (const workout of TRAINING.workouts) {
+      for (const exercise of workout.exercises) {
+        expect(exerciseTips(exercise.key).length, exercise.key).toBeGreaterThanOrEqual(2);
+      }
+    }
   });
 });
 
