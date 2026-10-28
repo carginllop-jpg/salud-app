@@ -13,7 +13,6 @@ export function Home(props: { profile: Profile }) {
   const todayLabel = todayWorkout ? `Hoy: ${todayWorkout.title}${today?.status === "done" ? " ✓" : ""}` : "Registrar entrenamiento";
   const latest = store.metrics(props.profile.id).at(-1);
   const metricDue = store.metricReminderDue(props.profile.id);
-  const backupDue = needsBackupReminder(store.settings.lastBackupAt, store.counts().sessions + store.counts().metrics);
 
   return (
     <Screen
@@ -33,11 +32,6 @@ export function Home(props: { profile: Profile }) {
         </div>
       </div>
       <InstallHint />
-      {backupDue ? (
-        <a class="notice" href="#/settings">
-          Hace tiempo que no guardas una copia de seguridad. Ve a Ajustes → Copia de seguridad.
-        </a>
-      ) : null}
       <div class="home-bottom">
       {metricDue ? (
         <a class="notice metric-reminder" href="#/progress" data-testid="metric-reminder">
@@ -68,12 +62,4 @@ export function Home(props: { profile: Profile }) {
       </div>
     </Screen>
   );
-}
-
-const BACKUP_REMINDER_DAYS = 30;
-
-function needsBackupReminder(lastBackupAt: string | null, records: number): boolean {
-  if (records < 5) return false;
-  if (lastBackupAt === null) return true;
-  return Date.now() - new Date(lastBackupAt).getTime() > BACKUP_REMINDER_DAYS * 24 * 60 * 60 * 1000;
 }
