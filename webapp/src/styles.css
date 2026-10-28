@@ -704,10 +704,6 @@ select:focus {
   color: var(--group);
 }
 
-.group-emoji {
-  font-size: 1.1em;
-}
-
 .group-card {
   border-color: color-mix(in srgb, var(--group) 45%, transparent);
   border-left: 4px solid var(--group);

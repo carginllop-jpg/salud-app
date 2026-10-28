@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DESSERT_FRUIT_SWAPS, DIET, dessertComponents, inSeason, seasonalAlternatives, TRAINING, weekPlan, workoutByKey } from "../src/domain/catalog";
+import { DESSERT_FRUIT_SWAPS, DIET, dessertComponents, foodEmoji, inSeason, seasonalAlternatives, TRAINING, weekPlan, workoutByKey } from "../src/domain/catalog";
 import { formatLongDay } from "../src/domain/dates";
 import { buildSchedule } from "../src/domain/schedule";
 import { parseDecimal, parseInteger, toKilograms } from "../src/domain/numbers";
@@ -339,5 +339,19 @@ describe("total semanal", () => {
 
   it("sin entrenamientos no hay puntos", () => {
     expect(weeklyTotalVolume([], new Date(2026, 9, 28), 12)).toEqual([]);
+  });
+});
+
+describe("nombres de alimentos", () => {
+  it("proteínas con nombres concretos y cereales con su propio emoji", () => {
+    const protein = dietAlternatives(DIET.meals[1]!.categories.find((category) => category.kind === "protein")!.alternatives).map(
+      // La app usa espacios no separables entre el nombre y los gramos.
+      (alternative) => alternative.text.replace(/ /g, " "),
+    );
+    expect(protein).toEqual(["Pechuga / Merluza · 150 g", "Ternera / Cerdo / Salmón · 120 g", "Legumbres · 150 g"]);
+    expect(foodEmoji("Cereales")).toBe("🌾");
+    expect(foodEmoji("Avena")).toBe("🥣");
+    expect(foodEmoji("Pechuga / Merluza")).toBe("🍗");
+    expect(foodEmoji("Ternera / Cerdo / Salmón")).toBe("🥩");
   });
 });

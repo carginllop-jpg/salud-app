@@ -3,7 +3,6 @@ import {
   DESSERT_FRUIT_SWAPS,
   DIET,
   dessertComponents,
-  FOOD_CATEGORY_EMOJI,
   FOOD_CATEGORY_LABELS,
   foodEmoji,
   inSeason,
@@ -161,12 +160,7 @@ export function Diet() {
               const alternatives = seasonalAlternatives(category.alternatives, today);
               return (
                 <section key={category.key} class={`food-group group-${category.kind}`} data-testid={`group-${category.kind}`}>
-                  <h2 class="group-title">
-                    <span class="group-emoji" aria-hidden="true">
-                      {FOOD_CATEGORY_EMOJI[category.kind]}
-                    </span>
-                    {FOOD_CATEGORY_LABELS[category.kind]}
-                  </h2>
+                  <h2 class="group-title">{FOOD_CATEGORY_LABELS[category.kind]}</h2>
                   <div class="card group-card">
                     {dietAlternatives(alternatives).map((alternative) => (
                       <div key={alternative.index}>

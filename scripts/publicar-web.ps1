@@ -82,4 +82,4 @@ if (-not (Test-Native { gh api "repos/$repo/pages" })) {
 $url = "https://$($owner.ToLower()).github.io/$RepoName/"
 Write-Host ""
 Write-Host "Publicado. En uno o dos minutos estará en: $url" -ForegroundColor Green
-Write-Host "La app instalada en el iPhone mostrará el aviso 'Nueva versión disponible' la próxima vez que la abras."
+Write-Host "La app instalada en el iPhone se actualiza sola la próxima vez que se abra con internet."

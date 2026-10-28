@@ -14,7 +14,6 @@ import { TrainingList } from "./screens/TrainingList";
 import { Workout } from "./screens/Workout";
 import { CloudContext, StoreContext, useStore } from "./ui/context";
 import { useRoute } from "./ui/router";
-import { useUpdateAvailable, applyUpdate } from "./updates";
 
 function Routes() {
   const store = useStore();
@@ -49,21 +48,11 @@ function ThemeSync() {
 
 function Banners() {
   const store = useStore();
-  const updateAvailable = useUpdateAvailable();
-  return (
-    <>
-      {store.saveError ? (
-        <div class="banner banner-error" role="alert">
-          {store.saveError}
-        </div>
-      ) : null}
-      {updateAvailable ? (
-        <button class="banner" onClick={applyUpdate} data-testid="update-banner">
-          Nueva versión disponible · Toca para actualizar (tus datos se conservan)
-        </button>
-      ) : null}
-    </>
-  );
+  return store.saveError ? (
+    <div class="banner banner-error" role="alert">
+      {store.saveError}
+    </div>
+  ) : null;
 }
 
 export function App(props: { store: SaludStore; cloud?: CloudSync | null }) {

@@ -369,6 +369,8 @@ test("COMIDA: al cambiar de comida arrastrando, la pantalla vuelve a su sitio", 
   // Gesto táctil real: el contenido sigue al dedo, cambia la comida (el elemento tocado
   // desaparece) y el «touchend» llega a ese elemento ya retirado de la página.
   const transform = await page.evaluate(async () => {
+    // Espera a que la pantalla registre sus gestos (un dedo real nunca es tan rápido).
+    await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 50)));
     const target = document.querySelector(".food-row")!;
     // El WebKit de las pruebas no permite construir Touch: se imita con las mismas propiedades.
     const fire = (type: string, x: number, on: Element) => {

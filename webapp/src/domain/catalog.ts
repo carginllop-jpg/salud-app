@@ -274,6 +274,12 @@ export interface DietPlan {
   notes: DietNoteSeed[];
 }
 
+/** Nombres cortos y concretos para que cada opción quepa en una línea. */
+const FOOD_RENAMES: Record<string, string> = {
+  "Carne blanca / pescado blanco": "Pechuga / Merluza",
+  "Carne roja / pescado azul": "Ternera / Cerdo / Salmón",
+};
+
 /** Verduras de hoja verde y similares que se muestran como opciones debajo. */
 export const GREEN_VEGETABLE_OPTIONS = "Espinaca, brócoli, judía verde, calabacín…";
 
@@ -287,8 +293,14 @@ function withUserAdditions(plan: DietPlan): DietPlan {
     meals: plan.meals.map((meal) => ({
       ...meal,
       categories: meal.categories.map((category) => {
-        if (category.kind !== "fruitVegetable") return category;
-        const alternatives = category.alternatives.map((alternative) =>
+        const renamed = {
+          ...category,
+          alternatives: category.alternatives.map((alternative) =>
+            alternative.map((food) => (FOOD_RENAMES[food.food] ? { ...food, food: FOOD_RENAMES[food.food]! } : food)),
+          ),
+        };
+        if (category.kind !== "fruitVegetable") return renamed;
+        const alternatives = renamed.alternatives.map((alternative) =>
           alternative.map((food): FoodSeed => {
             if (/hoja verde/i.test(food.food)) return { ...food, note: GREEN_VEGETABLE_OPTIONS };
             // "Media manzana o pera" pasa a peso + medida, como el resto de frutas.
@@ -305,7 +317,7 @@ function withUserAdditions(plan: DietPlan): DietPlan {
             [{ food: "Sandía o melón", grams: 130, portion: "1 tajada" }],
           );
         }
-        return { ...category, alternatives };
+        return { ...renamed, alternatives };
       }),
     })),
   };
@@ -364,13 +376,6 @@ export const FOOD_CATEGORY_LABELS: Record<FoodCategoryKind, string> = {
   fat: "Grasa",
 };
 
-export const FOOD_CATEGORY_EMOJI: Record<FoodCategoryKind, string> = {
-  fruitVegetable: "🥗",
-  protein: "🍗",
-  carbohydrate: "🍚",
-  fat: "🫒",
-};
-
 /** Emoji orientativo por alimento, solo para reconocerlo de un vistazo. El orden importa. */
 const FOOD_EMOJI: [RegExp, string][] = [
   [/huevo/i, "🥚"],
@@ -383,13 +388,14 @@ const FOOD_EMOJI: [RegExp, string][] = [
   [/whey|vegan protein/i, "🥤"],
   [/queso|yogur|kéfir/i, "🥛"],
   [/pavo|jamón/i, "🥓"],
-  [/carne blanca|pescado blanco/i, "🍗"],
-  [/carne roja|pescado azul/i, "🥩"],
+  [/pechuga|merluza/i, "🍗"],
+  [/ternera|cerdo|salmón/i, "🥩"],
   [/legumbre/i, "🫘"],
   [/patata|boniato/i, "🥔"],
   [/arroz|pasta/i, "🍚"],
   [/ñoqui/i, "🥟"],
-  [/avena|cereal/i, "🥣"],
+  [/avena/i, "🥣"],
+  [/cereal/i, "🌾"],
   [/pan/i, "🍞"],
   [/aove|aceite/i, "🫒"],
   [/aguacate/i, "🥑"],
