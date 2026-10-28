@@ -17,8 +17,8 @@ interface RowText {
 
 const EMPTY_ROW: RowText = { weight: "", reps: "" };
 
-/** Notas del plan que no se muestran porque no aportan al anotar la sesión. */
-const HIDDEN_NOTES = new Set(["Trabajo pesado y analítico."]);
+/** Notas del plan que no se muestran: no aportan o repiten el método de intensidad. */
+const HIDDEN_NOTES = new Set(["Trabajo pesado y analítico.", "RIR 0 (fallo)."]);
 
 const rowKey = (exerciseKey: string, setNumber: number) => `${exerciseKey}|${setNumber}`;
 

@@ -12,6 +12,9 @@ const PUBLIC_FILES = [
   "icons/icon-maskable-512.png",
 ];
 
+/** Fotos y GIF de los ejercicios: pesan mucho, así que no se descargan al instalar, sino al abrir su «i». */
+const PHOTO = /^assets\/.*\.(gif|webp|png|jpe?g)$/;
+
 /**
  * Genera `sw.js` con la lista exacta de archivos del build. Su versión es el hash del contenido,
  * así que cada despliegue con cambios instala un service worker nuevo y el anterior se descarta.
@@ -27,7 +30,7 @@ function serviceWorker(): Plugin {
         if (fileName.endsWith(".map")) continue;
         hash.update(fileName);
         hash.update(output.type === "chunk" ? output.code : output.source);
-        if (fileName !== "index.html") assets.push(`./${fileName}`);
+        if (fileName !== "index.html" && !PHOTO.test(fileName)) assets.push(`./${fileName}`);
       }
       const version = hash.digest("hex").slice(0, 12);
       const files = ["./", ...assets, ...PUBLIC_FILES.map((file) => `./${file}`)];
@@ -42,6 +45,8 @@ function serviceWorkerSource(version: string, files: string[]): string {
 const VERSION = ${JSON.stringify(version)};
 const CACHE = "salud-" + VERSION;
 const FILES = ${JSON.stringify(files)};
+// Las fotos de los ejercicios van en su propia caché, que no se borra al actualizar: cada una se baja una sola vez.
+const PHOTOS = "ejercicios-salud";
 
 self.addEventListener("install", (event) => {
   // cache: "reload" evita la caché HTTP: si no, podría guardarse un index.html anterior que apunta
@@ -77,6 +82,20 @@ self.addEventListener("fetch", (event) => {
       fetch(index, { cache: "no-store" })
         .then((response) => (response.ok ? response : caches.match(index).then((cached) => cached || response)))
         .catch(() => caches.match(index).then((cached) => cached || Response.error()))
+    );
+    return;
+  }
+  if (url.pathname.includes("/assets/") && /[.](gif|webp|png|jpe?g)$/.test(url.pathname)) {
+    event.respondWith(
+      caches.open(PHOTOS).then((cache) =>
+        cache.match(request).then((cached) =>
+          cached ||
+          fetch(request).then((response) => {
+            if (response.ok) cache.put(request, response.clone());
+            return response;
+          })
+        )
+      )
     );
     return;
   }
