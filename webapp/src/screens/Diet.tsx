@@ -63,14 +63,24 @@ function Joiner(props: { text: "o" | "+" }) {
   );
 }
 
-function FoodLine(props: { food: string; text: string; detail?: string }) {
+/** Peso en grande y medida casera en pequeño a su derecha, en la misma línea. */
+function FoodText(props: { text: string; portion?: string | null }) {
+  return (
+    <div class="food">
+      {props.text}
+      {props.portion ? <span class="portion">{props.portion}</span> : null}
+    </div>
+  );
+}
+
+function FoodLine(props: { food: string; text: string; portion?: string; detail?: string }) {
   return (
     <div class="food-row">
       <span class="food-emoji" aria-hidden="true">
         {foodEmoji(props.food)}
       </span>
       <div>
-        <div class="food">{props.text}</div>
+        <FoodText text={props.text} portion={props.portion} />
         {props.detail ? <p class="footnote one-line">{props.detail}</p> : null}
       </div>
     </div>
@@ -90,7 +100,7 @@ function DessertCard(props: { date: Date }) {
             ? swaps.map((swap) => (
                 <div key={swap.food}>
                   <Joiner text="o" />
-                  <FoodLine food={swap.food} text={`${swap.food} · ${swap.grams} g`} detail={`${swap.portion} · ${swap.note}`} />
+                  <FoodLine food={swap.food} text={`${swap.food} · ${swap.grams} g`} portion={swap.portion} />
                 </div>
               ))
             : null}
@@ -169,7 +179,7 @@ export function Diet() {
                             {foodEmoji(alternatives[alternative.index]?.[0]?.food ?? "")}
                           </span>
                           <div>
-                            <div class="food">{alternative.text}</div>
+                            <FoodText text={alternative.text} portion={alternative.portion} />
                             {alternative.details.map((detail) => (
                               <p class="footnote one-line" key={detail}>
                                 {detail}
@@ -189,8 +199,13 @@ export function Diet() {
         <SectionLabel text="Hidratación y sal" />
         <NoteRows notes={section("hydration")} />
 
-        <SectionLabel text="Postre" />
-        <DessertCard date={today} />
+        {/* El postre va después de comida y cena. */}
+        {mealKey === "comida" || mealKey === "cena" ? (
+          <>
+            <SectionLabel text="Postre" />
+            <DessertCard date={today} />
+          </>
+        ) : null}
 
         <SectionLabel text="Suplementación · plan original" />
         <NoteRows notes={section("supplement")} emoji="💊" />

@@ -300,3 +300,14 @@ describe("postre", () => {
     }
   });
 });
+
+describe("fruta de desayuno y merienda", () => {
+  it("cada fruta lleva peso y medida, y aporta ≈ 10 g de hidratos como media manzana", () => {
+    const carbsPer100: Record<string, number> = { "Manzana o pera": 11.5, Kiwi: 12, Plátano: 20, "Sandía o melón": 7.5 };
+    const options = DIET.meals[0]!.categories.find((category) => category.kind === "fruitVegetable")!.alternatives.flat();
+    for (const food of options.filter((item) => item.food in carbsPer100)) {
+      expect(food.portion, food.food).toBeTruthy();
+      expect(Math.abs((food.grams! * carbsPer100[food.food]!) / 100 - 10), food.food).toBeLessThanOrEqual(1.1);
+    }
+  });
+});

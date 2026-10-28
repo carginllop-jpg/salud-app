@@ -307,10 +307,14 @@ test("frutas: sandía y melón solo en verano, postre en una columna", async ({ 
   await chooseProfile(page, "cristian");
   await page.goto("./#/diet");
   const fruit = page.getByTestId("group-fruitVegetable");
-  await expect(fruit).toContainText("1 kiwi");
-  await expect(fruit).toContainText("Medio plátano");
+  await expect(fruit).toContainText("Kiwi · 75 g1 pieza");
+  await expect(fruit).toContainText("Plátano · 55 g½ pieza");
   await expect(fruit).not.toContainText("Sandía");
+  // El postre solo aparece en comida y cena.
+  await expect(page.getByTestId("dessert")).toHaveCount(0);
+  await page.getByTestId("meal-cena").click();
   const dessert = page.getByTestId("dessert");
+  await expect(dessert).toContainText("Kiwi · 40 g½ pieza");
   await expect(dessert).not.toContainText("Sandía");
   await expect(dessert).not.toContainText("Postre");
   await expect(dessert.locator(".or")).toHaveText(["+", "o", "o", "o", "+"]);
@@ -319,5 +323,6 @@ test("frutas: sandía y melón solo en verano, postre en una columna", async ({ 
   await page.clock.setFixedTime(new Date(2026, 6, 15, 10));
   await page.reload();
   await expect(page.getByTestId("group-fruitVegetable")).toContainText("Sandía o melón · 130 g");
+  await page.getByTestId("meal-cena").click();
   await expect(page.getByTestId("dessert")).toContainText("Sandía o melón · 70 g");
 });

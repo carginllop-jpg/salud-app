@@ -76,6 +76,8 @@ export function householdLabel(approximation: HouseholdApproximation): string {
 export interface DietAlternative {
   index: number;
   text: string;
+  /** Medida casera corta ("½ pieza"), o `null`. */
+  portion: string | null;
   details: string[];
 }
 
@@ -118,6 +120,7 @@ export function dietAlternatives(alternatives: readonly FoodSeed[][]): DietAlter
   return alternatives.map((components, index) => ({
     index,
     text: components.map(componentText).join(" + "),
+    portion: components.map((food) => food.portion).filter(Boolean).join(" + ") || null,
     // Todas las notas de la alternativa en una sola línea.
     details: [components.map(componentDetail).filter((item): item is string => item !== null).join(" · ")].filter(Boolean),
   }));

@@ -242,6 +242,8 @@ export interface FoodSeed {
   note?: string;
   gramsPerTablespoon?: number;
   gramsPerTeaspoon?: number;
+  /** Medida casera corta que se muestra en pequeño tras el peso ("½ pieza"). */
+  portion?: string;
 }
 
 export type FoodCategoryKind = "fruitVegetable" | "protein" | "carbohydrate" | "fat";
@@ -287,15 +289,20 @@ function withUserAdditions(plan: DietPlan): DietPlan {
       categories: meal.categories.map((category) => {
         if (category.kind !== "fruitVegetable") return category;
         const alternatives = category.alternatives.map((alternative) =>
-          alternative.map((food) => (/hoja verde/i.test(food.food) ? { ...food, note: GREEN_VEGETABLE_OPTIONS } : food)),
+          alternative.map((food): FoodSeed => {
+            if (/hoja verde/i.test(food.food)) return { ...food, note: GREEN_VEGETABLE_OPTIONS };
+            // "Media manzana o pera" pasa a peso + medida, como el resto de frutas.
+            if (/manzana|pera/i.test(food.food)) return { food: food.food, grams: 90, portion: "½ pieza" };
+            return food;
+          }),
         );
         const hasFruit = alternatives.some((alternative) => alternative.some((food) => /manzana|pera/i.test(food.food)));
         if (hasFruit) {
-          // Las mismas frutas que el postre, en ración de desayuno o merienda (≈ media manzana).
+          // Las mismas frutas que el postre, en ración de desayuno o merienda (≈ 10 g de hidratos, como media manzana).
           alternatives.push(
-            [{ food: "Kiwi", quantityText: "1 kiwi" }],
-            [{ food: "Plátano", quantityText: "Medio plátano" }],
-            [{ food: "Sandía o melón", grams: 130 }],
+            [{ food: "Kiwi", grams: 75, portion: "1 pieza" }],
+            [{ food: "Plátano", grams: 55, portion: "½ pieza" }],
+            [{ food: "Sandía o melón", grams: 130, portion: "1 tajada" }],
           );
         }
         return { ...category, alternatives };
@@ -322,20 +329,19 @@ export interface FruitSwap {
   grams: number;
   /** Medida casera aproximada. */
   portion: string;
-  /** Qué se pierde o se gana frente a los frutos rojos. */
-  note: string;
 }
 
 /**
  * Cambios de fruta para los 70 g de frutos rojos del postre: ~5 g de hidratos y ~30 kcal
  * (frutos rojos ≈ 7 g de hidratos sin fibra y 40 kcal por 100 g). Se iguala en hidratos, no en
- * fibra ni polifenoles, en los que los frutos rojos son difíciles de igualar.
+ * fibra ni polifenoles, en los que los frutos rojos son difíciles de igualar (el plátano es el
+ * cambio menos equivalente: muy poca cantidad; sandía y melón sacian menos).
  */
 export const DESSERT_FRUIT_SWAPS: FruitSwap[] = [
-  { food: "Kiwi", grams: 40, portion: "½ kiwi", note: "buena fibra" },
-  { food: "Sandía o melón", grams: 70, portion: "1 tajada fina", note: "menos fibra, sacia menos" },
-  { food: "Manzana o pera", grams: 45, portion: "¼ pieza", note: "algo menos de fibra" },
-  { food: "Plátano", grams: 25, portion: "¼ pequeño", note: "la menos equivalente: muy poca cantidad" },
+  { food: "Kiwi", grams: 40, portion: "½ pieza" },
+  { food: "Sandía o melón", grams: 70, portion: "1 tajada fina" },
+  { food: "Manzana o pera", grams: 45, portion: "¼ pieza" },
+  { food: "Plátano", grams: 25, portion: "¼ pieza" },
 ];
 
 /** Frutas de temporada: solo se ofrecen en estos meses (0 = enero). Sandía y melón, de junio a septiembre. */
