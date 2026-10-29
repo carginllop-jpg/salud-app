@@ -161,7 +161,7 @@ export function Diet() {
               const alternatives = seasonalAlternatives(category.alternatives, today);
               return (
                 <section key={category.key} class={`food-group group-${category.kind}`} data-testid={`group-${category.kind}`}>
-                  <h2 class="group-title">{FOOD_CATEGORY_LABELS[category.kind]}</h2>
+                  <h2 class="group-title">{category.kind === "fruitVegetable" && (mealKey === "comida" || mealKey === "cena") ? "Verdura" : FOOD_CATEGORY_LABELS[category.kind]}</h2>
                   <div class="card group-card">
                     {dietAlternatives(alternatives).map((alternative) => (
                       <div key={alternative.index}>
@@ -177,7 +177,7 @@ export function Diet() {
                           <div>
                             <FoodText text={alternative.text} portion={alternative.portion} />
                             {alternative.details.map((detail) => (
-                              <p class="footnote one-line" key={detail}>
+                              <p class={category.kind === "fruitVegetable" ? "footnote" : "footnote one-line"} key={detail}>
                                 {detail}
                               </p>
                             ))}

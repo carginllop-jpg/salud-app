@@ -512,7 +512,7 @@ function isHiddenNote(note: DietNoteSeed): boolean {
 }
 
 /** Verduras de hoja verde y similares que se muestran como opciones debajo. */
-export const GREEN_VEGETABLE_OPTIONS = "Espinaca, brócoli, judía verde, calabacín…";
+export const GREEN_VEGETABLE_OPTIONS = "Pimiento, acelga, espinaca, calabacín...";
 
 /**
  * Añadidos del usuario al plan original (el JSON lo comparte la app nativa y no se toca):
@@ -616,7 +616,7 @@ export function seasonalAlternatives(alternatives: readonly FoodSeed[][], date: 
 }
 
 export const FOOD_CATEGORY_LABELS: Record<FoodCategoryKind, string> = {
-  fruitVegetable: "Fruta / verdura",
+  fruitVegetable: "Fruta",
   protein: "Proteína",
   carbohydrate: "Hidratos",
   fat: "Grasa",
@@ -630,7 +630,7 @@ const FOOD_EMOJI: [RegExp, string][] = [
   [/kiwi/i, "🥝"],
   [/plátano/i, "🍌"],
   [/sandía|melón/i, "🍉"],
-  [/hoja verde|verdura/i, "🥬"],
+  [/hoja verde|verdura/i, "🫑"],
   [/whey|vegan protein/i, "🥤"],
   [/queso|yogur|kéfir/i, "🥛"],
   [/pavo|jamón/i, "🥓"],

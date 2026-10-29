@@ -289,7 +289,7 @@ describe("añadidos al plan de comida", () => {
 
   it("la verdura de hoja verde muestra opciones en comida y cena", () => {
     for (const mealIndex of [1, 3]) {
-      expect(fruit(mealIndex)[0]?.details).toEqual(["Espinaca, brócoli, judía verde, calabacín…"]);
+      expect(fruit(mealIndex)[0]?.details).toEqual(["Pimiento, acelga, espinaca, calabacín..."]);
     }
   });
 });

@@ -97,7 +97,7 @@ const SHORT_NOTES: Record<string, string> = {
 };
 
 function shortNote(text: string): string {
-  return SHORT_NOTES[text] ?? text.replace(/\.$/, "");
+  return SHORT_NOTES[text] ?? (text.endsWith("...") ? text : text.replace(/\.$/, ""));
 }
 
 const isShortNote = (text: string) => text in SHORT_NOTES;
