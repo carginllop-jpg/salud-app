@@ -29,7 +29,7 @@ function Routes() {
     case "workout":
       return <Workout key={route.sessionId} profile={profile} sessionId={route.sessionId} />;
     case "rest":
-      return <RestDay key={route.day} day={route.day} />;
+      return <RestDay key={`${profile.id}|${route.day}`} profile={profile} day={route.day} />;
     case "history":
       return <History profile={profile} />;
     case "methods":

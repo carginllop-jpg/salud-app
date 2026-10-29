@@ -15,7 +15,8 @@ export type MuscleGroup =
   | "cuadriceps"
   | "femoral"
   | "aductores"
-  | "gemelos";
+  | "gemelos"
+  | "abdomen";
 export type IntensityMethod = "restPause" | "partialsAtFailure" | "stretchPartialsAtFailure" | "failure";
 export type SetType = "straight" | "restPause";
 

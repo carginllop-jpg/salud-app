@@ -19,6 +19,7 @@ export const MUSCLE_GROUPS: readonly MuscleGroup[] = [
   "femoral",
   "aductores",
   "gemelos",
+  "abdomen",
 ];
 
 export const MUSCLE_GROUP_LABELS: Record<MuscleGroup, string> = {
@@ -31,6 +32,7 @@ export const MUSCLE_GROUP_LABELS: Record<MuscleGroup, string> = {
   femoral: "Femoral",
   aductores: "Aductores",
   gemelos: "Gemelos",
+  abdomen: "Abdomen",
 };
 
 export const INTENSITY_LABELS: Record<IntensityMethod, string> = {
@@ -363,8 +365,26 @@ export function buildTrainingPlan(seed: TrainingSeed): TrainingPlan {
 
 export const TRAINING: TrainingPlan = buildTrainingPlan(trainingJson as TrainingSeed);
 
+export const REST_WORKOUT_KEY = "rest.abs";
+
+/** Rutina complementaria: no forma parte de la rotación de fuerza. */
+export const REST_WORKOUT: WorkoutTemplate = {
+  key: REST_WORKOUT_KEY, dayIndex: 0, name: "Abdomen", title: "Abdomen y cardio",
+  exercises: [
+    { key: "rest.crunch-maquina-abdominal", name: "Crunch en máquina abdominal", repsMin: 10, repsMax: 12, notes: "Con carga. Hazlo despacio, redondeando la espalda y sin tirar de los brazos. Como alternativa, crunch con cuerda en polea alta." },
+    { key: "rest.crunch-declinado-disco", name: "Crunch declinado con disco", repsMin: 12, repsMax: 15, notes: "Sujeta el disco en el pecho. Controla el movimiento y mantén la tensión todo el tiempo." },
+    { key: "rest.crunch-inverso", name: "Crunch inverso en banco inclinado con saco", repsMin: 12, repsMax: 15, notes: "Túmbate con la cabeza en el extremo alto del banco inclinado y sujétate a los agarres. Mantén el saco de peso firme entre las piernas, junto a las rodillas, con las rodillas flexionadas. Acerca las rodillas al pecho elevando ligeramente la pelvis, sin impulso; baja despacio manteniendo el control. Anota solo los kg del saco." },
+  ].map((exercise, order): ExerciseTemplate => ({
+    key: exercise.key, movementKey: exercise.key, workoutKey: REST_WORKOUT_KEY, order,
+    name: exercise.name, muscleGroup: "abdomen", intensityMethod: null, notes: exercise.notes, painAlternative: null,
+    targets: Array.from({ length: 3 }, (_, index) => ({
+      setNumber: index + 1, repsMin: exercise.repsMin, repsMax: exercise.repsMax, type: "straight", targetRIR: null,
+    })),
+  })),
+};
+
 const exercisesByKey = new Map<string, ExerciseTemplate>(
-  TRAINING.workouts.flatMap((workout) => workout.exercises.map((exercise) => [exercise.key, exercise] as const)),
+  [...TRAINING.workouts, REST_WORKOUT].flatMap((workout) => workout.exercises.map((exercise) => [exercise.key, exercise] as const)),
 );
 
 export interface WeekDay {
@@ -413,7 +433,7 @@ export function weekPlan(plan: TrainingPlan = TRAINING): WeekDay[] {
 }
 
 export function workoutByKey(key: string): WorkoutTemplate | undefined {
-  return TRAINING.workouts.find((workout) => workout.key === key);
+  return key === REST_WORKOUT_KEY ? REST_WORKOUT : TRAINING.workouts.find((workout) => workout.key === key);
 }
 
 export function exerciseByKey(key: string): ExerciseTemplate | undefined {

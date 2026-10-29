@@ -4,7 +4,7 @@ async function openTraining(page: Page) {
   await page.context().route("https://health-tracker-sync.health-tracker-sync.workers.dev/**", (route) => route.abort());
   await page.clock.setFixedTime(new Date(2026, 9, 26, 10));
   await page.goto("./");
-  if (await page.getByTestId("profile-cristian").count()) await page.getByTestId("profile-cristian").click();
+  await page.getByTestId("profile-cristian").click();
   await page.getByTestId("tile-training").click();
 }
 
@@ -45,8 +45,8 @@ test("los descansos abren abdomen y cardio con los tres GIF y vuelven a ENTRENE"
   await openTraining(page);
   await page.getByTestId("rest-3").click();
   await expect(page.getByRole("heading", { name: "Abdomen y cardio", exact: true })).toBeVisible();
-  await expect(page.getByText("10–12 repeticiones", { exact: true })).toBeVisible();
-  await expect(page.getByText("12–15 repeticiones", { exact: true })).toHaveCount(2);
+  await expect(page.getByText("3 series por ejercicio", { exact: false })).toBeVisible();
+  await expect(page.locator('[data-testid^="weight-"]')).toHaveCount(9);
   await expect(page.getByText("15 min", { exact: true })).toBeVisible();
   await expect(page.getByText("Cardio LISS (100–120 ppm)", { exact: true })).toBeVisible();
   await expect(page.getByText("NEAT 10.000 pasos · ≈ 100 min caminando", { exact: true })).toBeVisible();
@@ -65,4 +65,44 @@ test("los descansos abren abdomen y cardio con los tres GIF y vuelven a ENTRENE"
   await expect(page.getByRole("heading", { name: "ENTRENE", exact: true })).toBeVisible();
   await touchBack(page);
   await expect(page.getByTestId("tile-training")).toBeVisible();
+});
+
+test("abdomen: tres series con pesos editables y guardados por día sin cambiar la fuerza pendiente", async ({ page }) => {
+  await openTraining(page);
+  const pending = await page.locator("[data-today][data-workout]").getAttribute("data-workout");
+  const restCard = page.getByTestId("rest-3");
+  await expect(restCard).not.toContainText(/Cardio LISS|3 ejercicios de crunch/i);
+  await restCard.click();
+  await expect(page.locator('[data-testid^="weight-"]')).toHaveCount(9);
+  await expect(page.getByTestId("reps-0-1")).toHaveValue("12");
+  await expect(page.getByTestId("reps-1-1")).toHaveValue("15");
+  await expect(page.getByTestId("reps-2-1")).toHaveValue("15");
+  await page.getByTestId("weight-0-1").fill("12,5");
+  await page.getByTestId("weight-0-2").fill("10");
+  await page.getByTestId("weight-1-1").fill("0");
+  await page.getByTestId("weight-2-3").fill("5");
+  await page.getByTestId("reps-2-3").fill("13");
+  await expect(page.getByTestId("rest-save-state")).toHaveText("Guardado");
+  await page.reload();
+  await expect(page.getByTestId("weight-0-1")).toHaveValue("12,5");
+  await expect(page.getByTestId("weight-0-2")).toHaveValue("10");
+  await expect(page.getByTestId("weight-1-1")).toHaveValue("0");
+  await expect(page.getByTestId("weight-2-3")).toHaveValue("5");
+  await expect(page.getByTestId("reps-2-3")).toHaveValue("13");
+  await page.getByTestId("rest-info-2").click();
+  await expect(page.getByTestId("exercise-info")).toContainText("banco inclinado");
+  await expect(page.getByTestId("exercise-info")).toContainText("saco de peso firme entre las piernas");
+  await page.getByTestId("exercise-info").getByRole("button", { name: "Cerrar", exact: true }).click();
+  await expect(page.getByTestId("exercise-info")).toHaveCount(0);
+  await page.getByTestId("finish").click();
+  await expect(page.locator("[data-today][data-workout]")).toHaveAttribute("data-workout", pending!);
+  await page.getByTestId("rest-0").click();
+  await expect(page.getByTestId("weight-0-1")).toHaveValue("");
+  await expect(page.getByTestId("weight-2-3")).toHaveValue("");
+  await expect(page.getByTestId("previous-1-1")).toHaveText("0");
+  await page.getByTestId("weight-1-1").fill("5");
+  await expect(page.locator(".set-error")).toHaveCount(0);
+  await expect(page.getByTestId("rest-save-state")).toHaveText("Guardado");
+  await page.reload();
+  await expect(page.getByTestId("weight-1-1")).toHaveValue("5");
 });

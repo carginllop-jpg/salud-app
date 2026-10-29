@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "preact/hooks";
-import { weekPlan, workoutByKey } from "../domain/catalog";
+import { REST_DAY_ACTIVITY, weekPlan, workoutByKey } from "../domain/catalog";
 import { dayKey, formatShortDay } from "../domain/dates";
 import type { ScheduleDay } from "../domain/schedule";
 import type { Profile } from "../domain/types";
@@ -10,7 +10,6 @@ import { navigate } from "../ui/router";
 const WEEK = weekPlan();
 const DAY_NAMES = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
 const TRAINING_ACTIVITY = WEEK.find((day) => day.workout)?.activity ?? [];
-const REST_ACTIVITY = WEEK.find((day) => !day.workout)?.activity ?? [];
 
 export function TrainingList(props: { profile: Profile }) {
   const store = useStore();
@@ -60,7 +59,7 @@ export function TrainingList(props: { profile: Profile }) {
                   </div>
                   <div class="rest-title">DESCANSO</div>
                   <div class="muted mono small">Abdomen y cardio · ver rutina</div>
-                  {activity(REST_ACTIVITY)}
+                  {activity([REST_DAY_ACTIVITY])}
                 </Card>
               </button>
             );

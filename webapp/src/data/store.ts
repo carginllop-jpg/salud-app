@@ -1,4 +1,4 @@
-import { exerciseByKey, PROFILES, TRAINING, weekPlan } from "../domain/catalog";
+import { exerciseByKey, PROFILES, REST_WORKOUT_KEY, TRAINING, weekPlan } from "../domain/catalog";
 import { buildSchedule, type ScheduleDay } from "../domain/schedule";
 import { dateFromDayKey, dayKey, startOfWeek } from "../domain/dates";
 import { suggestedWorkoutKey } from "../domain/planning";
@@ -230,7 +230,7 @@ export class SaludStore {
   }
 
   lastCompletedSession(profileId: ProfileId, workoutKey?: string): Session | undefined {
-    return this.completedSessions(profileId).find((session) => workoutKey === undefined || session.workoutKey === workoutKey);
+    return this.completedSessions(profileId).find((session) => workoutKey === undefined ? session.workoutKey !== REST_WORKOUT_KEY : session.workoutKey === workoutKey);
   }
 
   draftSession(profileId: ProfileId, workoutKey: string): Session | undefined {
@@ -249,7 +249,7 @@ export class SaludStore {
   currentWorkoutKey(profileId: ProfileId): string | null {
     let best: { key: string; at: string } | null = null;
     for (const session of this.sessions.values()) {
-      if (session.profileId !== profileId || session.status !== "inProgress") continue;
+      if (session.profileId !== profileId || session.status !== "inProgress" || session.workoutKey === REST_WORKOUT_KEY) continue;
       for (const set of this.setsForSession(session.id)) {
         if (hasData(set) && (best === null || set.updatedAt > best.at)) best = { key: session.workoutKey, at: set.updatedAt };
       }
@@ -259,7 +259,7 @@ export class SaludStore {
 
   /** Los dos días anteriores, hoy y los cuatro siguientes del perfil. */
   schedule(profileId: ProfileId): ScheduleDay[] {
-    const completed = this.completedSessions(profileId).map((session) => ({
+    const completed = this.completedSessions(profileId).filter((session) => session.workoutKey !== REST_WORKOUT_KEY).map((session) => ({
       sessionId: session.id,
       workoutKey: session.workoutKey,
       date: new Date(session.date),
@@ -294,6 +294,28 @@ export class SaludStore {
       finishedAt: null,
       createdAt: now,
       updatedAt: now,
+    };
+    this.sessions.set(session.id, session);
+    void this.persist([{ store: "sessions", put: session }]);
+    return session;
+  }
+
+  /** Abdomen se registra por perfil y día, incluso tras cerrar o sincronizar la app. */
+  restSession(profileId: ProfileId, day: string): Session | undefined {
+    return this.sessions.get(`rest|${profileId}|${day}`);
+  }
+
+  openRestSession(profileId: ProfileId, day: string): Session {
+    const existing = this.restSession(profileId, day);
+    if (existing) return existing;
+    const date = dateFromDayKey(day);
+    if (dayKey(date) !== day) throw new ValidationError("Día no válido.");
+    date.setHours(12);
+    const now = this.now();
+    const session: Session = {
+      id: `rest|${profileId}|${day}`, profileId, workoutKey: REST_WORKOUT_KEY,
+      date: date.toISOString(), status: "inProgress", startedAt: now, finishedAt: null,
+      createdAt: now, updatedAt: now,
     };
     this.sessions.set(session.id, session);
     void this.persist([{ store: "sessions", put: session }]);

@@ -1,7 +1,7 @@
 import type { TargetedFocusEvent } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { exercisePhoto, exerciseTips, INTENSITY_LABELS, MUSCLE_GROUP_LABELS, workoutByKey, type ExerciseTemplate } from "../domain/catalog";
-import { formatLongDay } from "../domain/dates";
+import { exercisePhoto, exerciseTips, INTENSITY_LABELS, MUSCLE_GROUP_LABELS, REST_WORKOUT_KEY, workoutByKey, type ExerciseTemplate } from "../domain/catalog";
+import { dayKey, formatLongDay } from "../domain/dates";
 import { editableNumber, fromKilograms, parseDecimal, parseInteger, round, toKilograms } from "../domain/numbers";
 import { repsLabel } from "../domain/planning";
 import type { Profile, Session, SetEntry, SetLog, WeightUnit } from "../domain/types";
@@ -10,6 +10,7 @@ import type { SaludStore } from "../data/store";
 import { useStore } from "../ui/context";
 import { Card, Empty, Screen, Tag } from "../ui/components";
 import { navigate } from "../ui/router";
+import { RestActivity } from "./RestActivity";
 
 interface RowText {
   weight: string;
@@ -68,11 +69,13 @@ export function Workout(props: { profile: Profile; sessionId: string }) {
   const [texts, setTexts] = useState<Record<string, RowText>>(() => (session ? initialTexts(store, session, unit) : {}));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [finishError, setFinishError] = useState<string | null>(null);
+  const [pendingSaves, setPendingSaves] = useState(0);
   // Orden de los ejercicios: los acabados van al final. Solo se recoloca al salir de una tarjeta,
   // para que no se mueva mientras se escribe.
   const [order, setOrder] = useState<string[]>(() => (session ? exerciseOrder(store, session) : []));
 
-  const route = { name: "workout", sessionId: props.sessionId } as const;
+  const isRest = session?.workoutKey === REST_WORKOUT_KEY;
+  const route = isRest ? { name: "rest", day: dayKey(new Date(session.date)) } as const : { name: "workout", sessionId: props.sessionId } as const;
   const workout = session ? workoutByKey(session.workoutKey) : undefined;
   if (!session || !workout || session.profileId !== props.profile.id) {
     return (
@@ -92,12 +95,16 @@ export function Workout(props: { profile: Profile; sessionId: string }) {
     setTexts((all) => ({ ...all, [key]: next }));
     try {
       const entry = parseRow(next, unit);
-      if (field === "weight" && entry.weightKg !== null) {
+      if (field === "weight" && entry.weightKg !== null && session.workoutKey !== REST_WORKOUT_KEY) {
         const usedAlternative = store.exerciseLog(session.id, exerciseKey)?.usedAlternative ?? false;
         const previous = store.previousSets(session.profileId, exerciseKey, usedAlternative, session.id);
         validateWeightIncrease(entry.weightKg, previous.flatMap((set) => (set.weightKg === null ? [] : [set.weightKg])), unit);
       }
-      void store.saveSet(session.id, exerciseKey, setNumber, entry);
+      const pendingSave = store.saveSet(session.id, exerciseKey, setNumber, entry);
+      if (isRest) {
+        setPendingSaves((count) => count + 1);
+        void pendingSave.finally(() => setPendingSaves((count) => count - 1));
+      }
       setErrors((current) => {
         if (!(key in current)) return current;
         const rest = { ...current };
@@ -135,9 +142,12 @@ export function Workout(props: { profile: Profile; sessionId: string }) {
           {completed ? null : <span class="dot" aria-hidden="true" />}
           {formatLongDay(new Date(session.date))}
         </span>
-        <Tag text={completed ? "Hecho" : "En curso"} filled={!completed} />
+        <Tag text={completed ? "Hecho" : isRest ? "Descanso" : "En curso"} filled={!completed && !isRest} />
       </div>
       {completed ? <p class="footnote">Sesión terminada: puedes corregirla; se guarda sola.</p> : null}
+
+      {isRest ? <p class="footnote">3 series por ejercicio · 2–3 veces por semana. Movimiento lento y controlado.</p> : null}
+      {isRest ? <p class="footnote" role="status" aria-live="polite" data-testid="rest-save-state">{store.saveError ? "No se ha podido guardar" : pendingSaves > 0 ? "Guardando…" : "Guardado"}</p> : null}
 
       {order.flatMap((key) => {
         const index = workout.exercises.findIndex((exercise) => exercise.key === key);
@@ -159,6 +169,8 @@ export function Workout(props: { profile: Profile; sessionId: string }) {
           onSettle={settle}
         />
       ))}
+
+      {isRest ? <RestActivity /> : null}
 
       {finishError ? (
         <div class="error-box" role="alert" data-testid="finish-error">
@@ -211,7 +223,7 @@ function ExerciseCard(props: {
           </p>
           <h3 class="exercise-name">{exercise.name}</h3>
         </div>
-        <button class="info-button" onClick={() => setShowInfo(true)} aria-label={`Cómo se hace: ${exercise.name}`} data-testid={`info-${props.index}`}>
+        <button class="info-button" onClick={() => setShowInfo(true)} aria-label={`Cómo se hace: ${exercise.name}`} data-testid={`${session.workoutKey === REST_WORKOUT_KEY ? "rest-info" : "info"}-${props.index}`}>
           <span aria-hidden="true">i</span>
         </button>
       </div>
