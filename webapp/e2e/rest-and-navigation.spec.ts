@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 async function openTraining(page: Page) {
+  await page.context().route("https://health-tracker-sync.health-tracker-sync.workers.dev/**", (route) => route.abort());
   await page.clock.setFixedTime(new Date(2026, 9, 26, 10));
   await page.goto("./");
   if (await page.getByTestId("profile-cristian").count()) await page.getByTestId("profile-cristian").click();
