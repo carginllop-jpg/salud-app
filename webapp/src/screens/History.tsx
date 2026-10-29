@@ -1,7 +1,7 @@
 import { workoutByKey } from "../domain/catalog";
 import { formatLongDay } from "../domain/dates";
-import { formatWeight } from "../domain/numbers";
-import { volume } from "../domain/progress";
+import { formatNumber } from "../domain/numbers";
+import { seals, volume } from "../domain/progress";
 import type { Profile } from "../domain/types";
 import { useStore } from "../ui/context";
 import { Empty, Screen } from "../ui/components";
@@ -10,7 +10,7 @@ import { Empty, Screen } from "../ui/components";
 export function History(props: { profile: Profile }) {
   const store = useStore();
   const sessions = store.completedSessions(props.profile.id);
-  const unit = store.settings.weightUnit;
+  const sealKg = store.settings.sealEquivalentKg;
 
   return (
     <Screen title="Historial" route={{ name: "history" }}>
@@ -30,7 +30,7 @@ export function History(props: { profile: Profile }) {
                 <strong>{title}</strong>
                 <span class="muted mono">{formatLongDay(new Date(session.date))}</span>
                 <span class="muted mono">
-                  {sets.length} series · volumen {formatWeight(volume(samples), unit, 0)}
+                  {sets.length} series · volumen {formatNumber(seals(volume(samples), sealKg) ?? 0, 2)} focas
                 </span>
               </a>
             </li>

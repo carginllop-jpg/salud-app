@@ -448,6 +448,7 @@ test("inicio: la gráfica semanal en focas en barras solo aparece al cumplir un 
     await page.goto("./#/training");
     await page.getByTestId("day-1").click();
     await page.getByTestId("weight-0-1").fill("50");
+    await page.getByTestId("reps-0-1").fill("10");
     await page.getByTestId("finish").click();
   await page.goto("./");
   await expect(page.getByTestId("profile-name")).toHaveText("CARLOS");
@@ -455,6 +456,7 @@ test("inicio: la gráfica semanal en focas en barras solo aparece al cumplir un 
   }
   await expect(page.getByTestId("weekly-seals")).toBeVisible();
   await expect(page.getByTestId("weekly-seals-value")).toContainText("focas");
+  await expect(page.getByTestId("weekly-seals").locator('[data-testid="bar-volume-value"][data-value="5"]')).toHaveCount(4);
   // Barras con su número de semana del año (la 44 es la del 26 de octubre de 2026) y sin emoji.
   await expect(page.getByTestId("weekly-seals").locator(".weekly-bar")).toHaveCount(4);
   await expect(page.getByTestId("weekly-seals").locator("svg")).toContainText("44");
@@ -496,4 +498,36 @@ test("COMIDA: al cambiar de comida arrastrando, la pantalla vuelve a su sitio", 
   expect(transform.attached).toBe(false);
   expect(transform.after).toBe("");
   await expect(page.getByTestId("meal-comida")).toHaveAttribute("aria-checked", "true");
+});
+
+test("volumen y récords en focas: cifras visibles y equivalencia compartida con el historial", async ({ page }) => {
+  await page.goto("./");
+  await chooseProfile(page, "carlos");
+  await page.getByTestId("tile-training").click();
+  await page.getByTestId("day-1").click();
+  await page.getByTestId("weight-0-1").fill("50");
+  await page.getByTestId("reps-0-1").fill("10");
+  await page.getByTestId("weight-0-2").fill("40");
+  await page.getByTestId("reps-0-2").fill("10");
+  await page.getByTestId("finish").click();
+  await page.goto("./#/progress");
+  const session = page.getByRole("img", { name: /^Volumen por sesión, en focas/ });
+  const group = page.getByRole("img", { name: /^Volumen semanal del grupo muscular, en focas/ });
+  await expect(session.getByTestId("bar-volume-value")).toHaveText("9");
+  await expect(group.getByTestId("bar-volume-value")).toHaveText("9");
+  await expect(session).toContainText("FOCAS");
+  await expect(page.locator(".stats")).toContainText("focas");
+  await expect(page.locator(".stats")).not.toContainText("kg");
+  await page.goto("./#/history");
+  await expect(page.locator(".list-row")).toContainText("volumen 9 focas");
+  await page.goto("./#/settings");
+  await expect(page.getByTestId("seal-input")).toHaveValue("100");
+  await expect(page.locator("main")).not.toContainText(/elefante/i);
+  await page.getByTestId("seal-input").fill("200");
+  await page.getByTestId("seal-save").click();
+  await page.goto("./#/progress");
+  await expect(session.getByTestId("bar-volume-value")).toHaveText("4,5");
+  await expect(group.getByTestId("bar-volume-value")).toHaveText("4,5");
+  await page.goto("./#/history");
+  await expect(page.locator(".list-row")).toContainText("volumen 4,5 focas");
 });

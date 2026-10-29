@@ -1,3 +1,5 @@
+import type { ComponentChildren } from "preact";
+import { useLayoutEffect, useRef } from "preact/hooks";
 import { formatTinyDay, isoWeek } from "../domain/dates";
 import { formatNumber } from "../domain/numbers";
 import type { ChartPoint } from "../domain/progress";
@@ -72,91 +74,60 @@ export function LineChart(props: { points: ChartPoint[]; label: string; accent?:
   );
 }
 
-/** Barras equiespaciadas, una por punto. */
-export function BarChart(props: { points: ChartPoint[]; label: string; accent?: boolean; height?: number }) {
-  const height = props.height ?? 160;
+/** Barras con valores visibles y espacio suficiente para leerlos sin solaparse. */
+export function BarChart(props: { points: ChartPoint[]; label: string; accent?: boolean; height?: number; digits?: number; unit?: string; weekly?: boolean }) {
   const points = props.points;
   const first = points[0];
   const last = points[points.length - 1];
   if (!first || !last) return null;
-  const [, max] = yRange(points.map((point) => point.value), true);
-  const plotWidth = WIDTH - PADDING.left - PADDING.right;
-  const plotHeight = height - PADDING.top - PADDING.bottom;
+  const digits = props.digits ?? 2;
+  const unit = props.unit ?? "focas";
+  const height = props.height ?? 180;
+  const longest = Math.max(...points.map(point => formatNumber(point.value, digits).length));
+  const slotWidth = Math.max(40, longest * 7 + 12);
+  const [, max] = yRange(points.map(point => point.value), true);
+  const left = Math.max(PADDING.left, formatNumber(max, digits).length * 6 + 10);
+  const width = Math.max(WIDTH, left + PADDING.right + points.length * slotWidth);
+  const top = 32;
+  const bottom = height - PADDING.bottom;
+  const plotHeight = bottom - top;
+  const plotWidth = width - left - PADDING.right;
   const slot = plotWidth / points.length;
-  const barWidth = Math.max(2, Math.min(28, slot * 0.7));
+  const barWidth = Math.min(28, slot * 0.65);
+  const x = (index: number) => left + index * slot + slot / 2;
+  const y = (value: number) => top + (1 - value / max) * plotHeight;
   return (
-    <svg class={`chart${props.accent ? " chart-accent" : ""}`} viewBox={`0 0 ${WIDTH} ${height}`} role="img" aria-label={describe(points, props.label, 0)}>
-      <Axis min={0} max={max} height={height} first={first.date} last={last.date} digits={0} />
-      {points.map((point, index) => {
-        const barHeight = (point.value / max) * plotHeight;
-        return (
-          <rect
-            class="chart-bar"
-            x={PADDING.left + index * slot + (slot - barWidth) / 2}
-            y={PADDING.top + plotHeight - barHeight}
-            width={barWidth}
-            height={Math.max(barHeight, 1)}
-            rx={2}
-          />
-        );
-      })}
-    </svg>
+    <ChartViewport width={width} latest={last.date.getTime()} label={props.label}>
+      <svg class={`chart${props.weekly ? " weekly-bars" : ""}${props.accent ? " chart-accent" : ""}`} style={{ minWidth: width }} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={describe(points, `${props.label}, en ${unit}`, digits)}>
+        <g class="chart-axis">
+          <text x={left - 6} y={14} text-anchor="end">{unit.toUpperCase()}</text>
+          {[0, max / 2, max].map(tick => <text key={tick} x={left - 6} y={y(tick) + 3} text-anchor="end">{formatNumber(tick, digits)}</text>)}
+          <line x1={left} y1={bottom} x2={width - PADDING.right} y2={bottom} />
+          {points.map((point, index) => <text key={index} x={x(index)} y={height - 6} text-anchor="middle">{props.weekly ? isoWeek(point.date) : formatTinyDay(point.date)}</text>)}
+        </g>
+        {points.map((point, index) => <g key={index}>
+          <title>{formatTinyDay(point.date)}: {formatNumber(point.value, digits)} {unit}</title>
+          {point.value > 0 ? <rect class={props.weekly ? "weekly-bar" : "chart-bar"} x={x(index) - barWidth / 2} y={y(point.value)} width={barWidth} height={Math.max(bottom - y(point.value), 1)} rx={3} /> : null}
+          <text class="chart-bar-value" x={x(index)} y={y(point.value) - 7} text-anchor="middle" data-testid="bar-volume-value" data-value={point.value}>{formatNumber(point.value, digits)}</text>
+        </g>)}
+      </svg>
+    </ChartViewport>
   );
 }
 
-/**
- * Barras semanales de inicio: solo el borde, en el color de los detalles. El eje Y lleva la unidad
- * (focas o elefantes) y el X el número de semana del año.
- */
+/** El historial largo se desplaza hasta los datos más recientes y conserva cada cifra legible. */
+function ChartViewport(props: { width: number; latest: number; label: string; children: ComponentChildren }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (element) element.scrollLeft = element.scrollWidth - element.clientWidth;
+  }, [props.width, props.latest]);
+  return <div class="bar-chart-scroll" ref={ref} role="group" aria-label={`${props.label}: desliza para ver el historial`} tabIndex={0} data-own-swipe>{props.children}</div>;
+}
+
+/** Barras de inicio, con la misma unidad y cifras que Evolución. */
 export function WeeklyBarChart(props: { points: ChartPoint[]; label: string; unit: string; height?: number; digits?: number }) {
-  const height = props.height ?? 150;
-  const digits = props.digits ?? 1;
-  const points = props.points;
-  const first = points[0];
-  const last = points[points.length - 1];
-  if (!first || !last) return null;
-  const [, max] = yRange(points.map((point) => point.value), true);
-  const top = PADDING.top + 12;
-  const bottom = height - PADDING.bottom;
-  const plotWidth = WIDTH - PADDING.left - PADDING.right;
-  const plotHeight = bottom - top;
-  const slot = plotWidth / points.length;
-  const barWidth = Math.max(4, Math.min(24, slot * 0.62));
-  const y = (value: number) => top + (1 - value / max) * plotHeight;
-  const ticks = [0, max / 2, max];
-  return (
-    <svg class="chart weekly-bars" viewBox={`0 0 ${WIDTH} ${height}`} role="img" aria-label={describe(points, props.label, digits)}>
-      <g class="chart-axis">
-        <text x={PADDING.left - 6} y={PADDING.top} text-anchor="end">
-          {props.unit.toUpperCase()}
-        </text>
-        {ticks.map((tick) => (
-          <text key={tick} x={PADDING.left - 6} y={y(tick) + 3} text-anchor="end">
-            {formatNumber(tick, digits)}
-          </text>
-        ))}
-        <line x1={PADDING.left} y1={bottom} x2={WIDTH - PADDING.right} y2={bottom} />
-        {points.map((point, index) => (
-          <text key={point.date.getTime()} x={PADDING.left + index * slot + slot / 2} y={height - 6} text-anchor="middle">
-            {isoWeek(point.date)}
-          </text>
-        ))}
-      </g>
-      {points.map((point, index) =>
-        point.value > 0 ? (
-          <rect
-            key={point.date.getTime()}
-            class="weekly-bar"
-            x={PADDING.left + index * slot + (slot - barWidth) / 2}
-            y={y(point.value)}
-            width={barWidth}
-            height={Math.max(bottom - y(point.value), 1)}
-            rx={3}
-          />
-        ) : null,
-      )}
-    </svg>
-  );
+  return <BarChart {...props} weekly accent />;
 }
 
 /**

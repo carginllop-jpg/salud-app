@@ -105,7 +105,7 @@ function WeeklySeals(props: { profile: Profile }) {
       <div class="row-between">
         <span class="section-label">LEVANTADO / SEMANA</span>
         <span class="mono small strong" data-testid="weekly-seals-value">
-          {last ? `${formatNumber(last.value, 1)} focas` : ""}
+          {last ? `${formatNumber(last.value, 2)} focas` : ""}
         </span>
       </div>
       <WeeklyBarChart points={points} label="Peso total levantado por semana, en focas" unit="focas" />

@@ -21,11 +21,6 @@ import { BarChart, BodyChart, LineChart } from "../ui/charts";
 import { useStore } from "../ui/context";
 import { Card, ChipPicker, Empty, SectionLabel, Screen, Stat } from "../ui/components";
 
-function sealText(kilograms: number, equivalent: number): string | null {
-  const value = seals(kilograms, equivalent);
-  return value === null ? null : `≈ ${formatNumber(value, 2, 2)} focas`;
-}
-
 export function Progress(props: { profile: Profile }) {
   const store = useStore();
   const unit = store.settings.weightUnit;
@@ -44,7 +39,7 @@ export function Progress(props: { profile: Profile }) {
   const strength = selectedMovement ? strengthSeries(records, selectedMovement) : [];
   const best = selectedMovement ? bestWeightForMovement(records, selectedMovement) : null;
   const bestE1rm = strength.reduce<number | null>((max, point) => (max === null || point.value > max ? point.value : max), null);
-  const toUnit = (points: ChartPoint[]) => points.map((point) => ({ date: point.date, value: round(fromKilograms(point.value, unit), 2) }));
+  const toSeals = (points: ChartPoint[]) => points.map((point) => ({ date: point.date, value: seals(point.value, sealKg) ?? 0 }));
 
   const metrics = store.metrics(props.profile.id);
 
@@ -85,30 +80,29 @@ export function Progress(props: { profile: Profile }) {
             <div class="stats">
               <Stat
                 caption="Mejor peso"
-                value={best === null ? "—" : formatNumber(round(fromKilograms(best, unit), 1), 1)}
-                unit={unit}
-                footnote={best === null ? null : sealText(best, sealKg)}
+                value={best === null ? "—" : formatNumber(seals(best, sealKg) ?? 0, 2)}
+                unit="focas"
               />
               <Stat
                 caption="Mejor e1RM"
-                value={bestE1rm === null ? "—" : formatNumber(round(fromKilograms(bestE1rm, unit), 1), 1)}
-                unit={unit}
+                value={bestE1rm === null ? "—" : formatNumber(seals(bestE1rm, sealKg) ?? 0, 2)}
+                unit="focas"
                 footnote="Estimación"
               />
             </div>
-            <LineChart points={toUnit(strength)} label="Evolución del 1RM estimado" accent />
+            <LineChart points={toSeals(strength)} label="Evolución del 1RM estimado, en focas" digits={2} accent />
           </>
         )}
       </Card>
       <p class="footnote">e1RM (Epley) = peso × (1 + reps/30). Estimación sin rest-pause ni alternativas.</p>
 
-      <SectionLabel text="Volumen por sesión" />
+      <SectionLabel text="Volumen por sesión · focas" />
       <Card>
-        {records.length === 0 ? <p class="muted">Sin sesiones en este periodo.</p> : <BarChart points={toUnit(sessionVolumes(records))} label="Volumen por sesión" />}
+        {records.length === 0 ? <p class="muted">Sin sesiones en este periodo.</p> : <BarChart points={toSeals(sessionVolumes(records))} label="Volumen por sesión" unit="focas" />}
       </Card>
-      <p class="footnote">Volumen = Σ peso × reps de las series anotadas.</p>
+      <p class="footnote">Volumen en focas = peso × repeticiones ÷ {formatNumber(sealKg)} kg por foca.</p>
 
-      <SectionLabel text="Grupo muscular · volumen semanal" />
+      <SectionLabel text="Grupo muscular · volumen semanal en focas" />
       <Card>
         {selectedGroup === null ? (
           <p class="muted">Sin datos por grupo muscular.</p>
@@ -124,7 +118,7 @@ export function Progress(props: { profile: Profile }) {
                 ))}
               </select>
             </label>
-            <BarChart points={toUnit(weeklyVolume(records, selectedGroup))} label="Volumen semanal del grupo muscular" accent />
+            <BarChart points={toSeals(weeklyVolume(records, selectedGroup))} label="Volumen semanal del grupo muscular" unit="focas" accent />
           </>
         )}
       </Card>
