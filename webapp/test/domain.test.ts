@@ -160,7 +160,7 @@ describe("planes transcritos", () => {
     expect(week[2]?.activity).toEqual([
       "NEAT 10.000 pasos · ≈ 100 min caminando",
       "Cardio LISS (100–120 ppm) · 15 min",
-      "Abdominales · 3 × 12 elevaciones de piernas + 3 × 30 s plancha",
+      "Abdominales · 3 ejercicios de crunch",
     ]);
     expect(week[0]?.activity).toEqual(["NEAT 10.000 pasos"]);
   });

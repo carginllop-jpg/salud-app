@@ -12,6 +12,7 @@ import { Progress } from "./screens/Progress";
 import { Settings } from "./screens/Settings";
 import { TrainingList } from "./screens/TrainingList";
 import { Workout } from "./screens/Workout";
+import { RestDay } from "./screens/RestDay";
 import { CloudContext, StoreContext, useStore } from "./ui/context";
 import { useRoute } from "./ui/router";
 
@@ -27,6 +28,8 @@ function Routes() {
       return <TrainingList profile={profile} />;
     case "workout":
       return <Workout key={route.sessionId} profile={profile} sessionId={route.sessionId} />;
+    case "rest":
+      return <RestDay key={route.day} day={route.day} />;
     case "history":
       return <History profile={profile} />;
     case "methods":

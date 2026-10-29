@@ -44,6 +44,8 @@ export function Screen(props: {
   children: ComponentChildren;
 }) {
   const start = useRef<{ x: number; y: number } | null>(null);
+  const touchActive = useRef(false);
+  const finishTouch = useRef<(x: number, y: number) => void>(() => {});
   const screen = useRef<HTMLDivElement>(null);
   const main = useRef<HTMLElement>(null);
   const dragContent = props.dragContent === true;
@@ -66,17 +68,27 @@ export function Screen(props: {
     const element = screen.current;
     if (!element) return;
     let origin: { x: number; y: number } | null = null;
+    let last: { x: number; y: number } | null = null;
     let horizontal = false;
     const onStart = (event: TouchEvent) => {
       // Un toque nuevo nunca empieza con la pantalla desplazada por un gesto anterior.
       resetDrag(false);
       const touch = event.touches[0];
       origin = touch && event.touches.length === 1 && !ignoresSwipe(event.target) ? { x: touch.clientX, y: touch.clientY } : null;
+      start.current = origin;
+      last = origin;
+      touchActive.current = origin !== null;
       horizontal = false;
     };
     const onMove = (event: TouchEvent) => {
       const touch = event.touches[0];
+      if (event.touches.length !== 1) {
+        origin = start.current = null;
+        resetDrag(true);
+        return;
+      }
       if (!origin || !touch) return;
+      last = { x: touch.clientX, y: touch.clientY };
       const dx = touch.clientX - origin.x;
       const dy = Math.abs(touch.clientY - origin.y);
       if (!horizontal && Math.abs(dx) > SWIPE_LOCK_DISTANCE && Math.abs(dx) > dy * 1.5) horizontal = true;
@@ -89,8 +101,20 @@ export function Screen(props: {
         main.current.style.transform = `translateX(${dx * 0.6}px)`;
       }
     };
-    const onEnd = () => {
+    const onEnd = (event: TouchEvent) => {
+      const touch = event.changedTouches?.[0];
+      const point = touch ? { x: touch.clientX, y: touch.clientY } : last;
+      // Safari puede cancelar los PointerEvent al comenzar un scroll. TouchEvent continúa
+      // hasta levantar el dedo y termina el mismo gesto, sin navegar dos veces.
+      if (origin && point && event.touches.length === 0) finishTouch.current(point.x, point.y);
       origin = null;
+      start.current = null;
+      touchActive.current = false;
+      resetDrag(true);
+    };
+    const onCancel = () => {
+      origin = start.current = null;
+      touchActive.current = false;
       resetDrag(true);
     };
     element.addEventListener("touchstart", onStart, { passive: true });
@@ -99,12 +123,12 @@ export function Screen(props: {
     // `touchend` no llega a nadie. Por eso el contenido se recoloca también en `pointerup` (que iOS
     // envía antes de redibujar), en cada toque nuevo y en cada redibujado sin arrastre en curso.
     window.addEventListener("touchend", onEnd, { passive: true });
-    window.addEventListener("touchcancel", onEnd, { passive: true });
+    window.addEventListener("touchcancel", onCancel, { passive: true });
     return () => {
       element.removeEventListener("touchstart", onStart);
       element.removeEventListener("touchmove", onMove);
       window.removeEventListener("touchend", onEnd);
-      window.removeEventListener("touchcancel", onEnd);
+      window.removeEventListener("touchcancel", onCancel);
       resetDrag(false);
     };
   }, [dragContent, edgeBack]);
@@ -132,6 +156,7 @@ export function Screen(props: {
     else if (dx > 0) right?.();
     else left?.();
   };
+  finishTouch.current = end;
 
   return (
     <div
@@ -142,7 +167,8 @@ export function Screen(props: {
         start.current = ignoresSwipe(event.target) ? null : { x: event.clientX, y: event.clientY };
       }}
       onPointerUp={(event) => end(event.clientX, event.clientY)}
-      onPointerCancel={() => {
+      onPointerCancel={(event) => {
+        if (event.pointerType === "touch" && touchActive.current) return;
         start.current = null;
         resetDrag(true);
       }}

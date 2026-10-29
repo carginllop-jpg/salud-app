@@ -129,7 +129,7 @@ function note(seed: TrainingNoteSeed): PlanNote {
 const WORKOUT_RENAMES: Record<string, string> = { LEG: "PIERNA" };
 
 /** Correcciones de nombres de ejercicio del plan original. */
-const EXERCISE_RENAMES: Record<string, string> = { "Adductor en máquina": "Aductor en máquina" };
+const EXERCISE_RENAMES: Record<string, string> = { "Adductor en máquina": "Aductor en máquina", "Prensa vertical": "Prensa en máquina" };
 
 /**
  * Fotos de cómo se hace cada ejercicio: basta con dejar en src/assets/ejercicios un archivo con la clave
@@ -385,7 +385,7 @@ function activityValue(plan: TrainingPlan, key: string): string | null {
 /** Pasos en días de descanso (elegido por el usuario; el PDF decía 12.000). ~100 pasos por minuto caminando. */
 export const REST_DAY_ACTIVITY = "NEAT 10.000 pasos · ≈ 100 min caminando";
 /** Abdominales de los días de descanso (añadido del usuario; no está en el plan original). */
-const REST_DAY_ABS = "Abdominales · 3 × 12 elevaciones de piernas + 3 × 30 s plancha";
+const REST_DAY_ABS = "Abdominales · 3 ejercicios de crunch";
 
 /** Semana completa según la distribución del PDF: días de entrenamiento y de descanso. */
 export function weekPlan(plan: TrainingPlan = TRAINING): WeekDay[] {

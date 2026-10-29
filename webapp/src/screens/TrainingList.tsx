@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "preact/hooks";
 import { weekPlan, workoutByKey } from "../domain/catalog";
-import { formatShortDay } from "../domain/dates";
+import { dayKey, formatShortDay } from "../domain/dates";
 import type { ScheduleDay } from "../domain/schedule";
 import type { Profile } from "../domain/types";
 import { useStore } from "../ui/context";
@@ -52,16 +52,17 @@ export function TrainingList(props: { profile: Profile }) {
 
           if (!workout) {
             return (
-              <div key={testDay} data-testid={`rest-${testDay}`} data-today={isToday || undefined} aria-label={`${name}: descanso`}>
+              <button key={testDay} class="card-button" onClick={() => navigate({ name: "rest", day: dayKey(day.date) })} data-testid={`rest-${testDay}`} data-today={isToday || undefined} aria-label={`${name}: descanso, abdomen y cardio`}>
                 <Card class="rest-card" highlighted={isToday}>
                   <div class="row-between">
                     <span class="section-label">{name.toUpperCase()}</span>
                     {isToday ? <Tag text="Hoy" /> : null}
                   </div>
                   <div class="rest-title">DESCANSO</div>
+                  <div class="muted mono small">Abdomen y cardio · ver rutina</div>
                   {activity(REST_ACTIVITY)}
                 </Card>
-              </div>
+              </button>
             );
           }
 

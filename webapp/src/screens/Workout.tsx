@@ -313,7 +313,7 @@ function sessionPercent(exercises: readonly ExerciseTemplate[], setsByKey: Map<s
  * Hoja de «i»: el GIF de cómo se hace y solo consejos. El método de intensidad y las notas de técnica del plan
  * se suman a las claves de técnica; las notas que mandan a otra máquina (alternativa si duele) no se muestran.
  */
-function ExerciseInfo(props: { exercise: ExerciseTemplate; onClose: () => void }) {
+export function ExerciseInfo(props: { exercise: Pick<ExerciseTemplate, "key" | "name" | "intensityMethod" | "notes" | "painAlternative"> & { muscleGroup: ExerciseTemplate["muscleGroup"] | "abdomen" }; onClose: () => void }) {
   const { exercise } = props;
   const photo = exercisePhoto(exercise.key);
   const note = exercise.notes && !HIDDEN_NOTES.has(exercise.notes) && !exercise.painAlternative ? exercise.notes : null;
@@ -359,7 +359,7 @@ function ExerciseInfo(props: { exercise: ExerciseTemplate; onClose: () => void }
     >
       <div class="sheet" onClick={(event) => event.stopPropagation()}>
         <div>
-          <p class="exercise-group">{MUSCLE_GROUP_LABELS[exercise.muscleGroup]}</p>
+          <p class="exercise-group">{exercise.muscleGroup === "abdomen" ? "Abdomen" : MUSCLE_GROUP_LABELS[exercise.muscleGroup]}</p>
           <h3 class="exercise-name">{exercise.name}</h3>
         </div>
         {photo ? (

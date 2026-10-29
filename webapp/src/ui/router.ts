@@ -4,6 +4,7 @@ export type Route =
   | { name: "home" }
   | { name: "training" }
   | { name: "workout"; sessionId: string }
+  | { name: "rest"; day: string }
   | { name: "history" }
   | { name: "methods" }
   | { name: "diet" }
@@ -16,17 +17,20 @@ export function parseRoute(hash: string): Route {
   const path = hash.replace(/^#\/?/, "");
   const [first, second] = path.split("/");
   if (first === "workout" && second) return { name: "workout", sessionId: decodeURIComponent(second) };
+  if (first === "rest" && second && /^\d{4}-\d{2}-\d{2}$/.test(second)) return { name: "rest", day: second };
   const simple = SIMPLE.find((name) => name === first);
   return simple ? { name: simple } : { name: "home" };
 }
 
 export function routeHash(route: Route): string {
+  if (route.name === "rest") return `#/rest/${route.day}`;
   return route.name === "workout" ? `#/workout/${encodeURIComponent(route.sessionId)}` : route.name === "home" ? "#/" : `#/${route.name}`;
 }
 
 export function parentOf(route: Route): Route {
   switch (route.name) {
     case "workout":
+    case "rest":
     case "history":
     case "methods":
       return { name: "training" };
