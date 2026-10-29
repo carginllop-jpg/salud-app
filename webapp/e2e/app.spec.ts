@@ -15,7 +15,22 @@ async function swipe(page: Page, direction: "left" | "right" | "edge") {
 // La semana depende de la fecha: las pruebas empiezan un lunes (26 octubre 2026).
 const MONDAY = new Date(2026, 9, 26, 10);
 
-test.beforeEach(async ({ page, context }) => {
+test.beforeEach(async ({ page, context }, testInfo) => {
+  // El service worker puede evitar la interceptación de rutas en la web publicada.
+  // Estas pruebas de gráficos aíslan fetch antes de que arranque la sincronización.
+  if (testInfo.title.includes("focas")) {
+    await context.addInitScript(() => {
+      const originalFetch = window.fetch.bind(window);
+      window.fetch = (input, init) => {
+        const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+        if (new URL(url, location.href).hostname === "health-tracker-sync.health-tracker-sync.workers.dev") {
+          return Promise.reject(new TypeError("Nube desactivada en la prueba de gráficos"));
+        }
+        return originalFetch(input, init);
+      };
+    });
+  }
+
   await page.clock.setFixedTime(MONDAY);
   // La copia en la nube se conecta sola al abrir: en las pruebas, el servicio real queda bloqueado
   // en todo el contexto (también para páginas nuevas y el service worker).
