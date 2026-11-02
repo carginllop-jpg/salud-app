@@ -2,7 +2,8 @@ import { exerciseByKey, PROFILES, REST_WORKOUT_KEY, TRAINING, weekPlan } from ".
 import { buildSchedule, type ScheduleDay } from "../domain/schedule";
 import { dateFromDayKey, dayKey, startOfWeek } from "../domain/dates";
 import { suggestedWorkoutKey } from "../domain/planning";
-import type { ProgressRecord } from "../domain/progress";
+import { weeklyBodyMetrics, type ProgressRecord, type WeeklyBodyMetric } from "../domain/progress";
+import { isWeighInTime } from "../domain/weighing";
 import type {
   BodyMetric,
   ExerciseLog,
@@ -454,67 +455,63 @@ export class SaludStore {
 
   // ---- Métricas corporales ----
 
-  /** Una medición por semana (la última anotada), ordenadas por fecha. */
+  /** Todos los pesajes del perfil, incluidos los de una misma semana o día. */
   metrics(profileId: ProfileId): BodyMetric[] {
-    const byWeek = new Map<string, BodyMetric>();
-    for (const metric of this.allMetrics(profileId)) byWeek.set(weekOf(metric.day), metric);
-    return [...byWeek.values()];
+    return [...this.metricsById.values()]
+      .filter((metric) => metric.profileId === profileId)
+      .sort((a, b) => a.day.localeCompare(b.day) || a.measuredAt.localeCompare(b.measuredAt) || a.id.localeCompare(b.id));
   }
 
+  /** Último pesaje de un día, sin ocultar los anteriores del historial. */
   metric(profileId: ProfileId, day: string): BodyMetric | undefined {
-    return this.metricsById.get(metricId(profileId, day));
+    return this.metrics(profileId).filter((metric) => metric.day === day).at(-1);
   }
 
-  /** Medición de la semana (lunes a domingo) que contiene `day`. */
-  metricForWeek(profileId: ProfileId, day: string): BodyMetric | undefined {
-    const week = weekOf(day);
-    return this.metrics(profileId).find((metric) => weekOf(metric.day) === week);
+  weeklyMetrics(profileId: ProfileId): WeeklyBodyMetric[] {
+    return weeklyBodyMetrics(this.metrics(profileId));
   }
 
-  /** Han pasado 7 días o más desde la última medición, o no hay ninguna. */
+  /** Aviso dentro de la app los lunes, miércoles, viernes y sábados hasta registrar un pesaje ese día. */
   metricReminderDue(profileId: ProfileId): boolean {
-    const latest = this.metrics(profileId).at(-1);
-    if (!latest) return true;
-    return daysBetween(latest.day, dayKey(new Date(this.now()))) >= 7;
+    const today = new Date(this.now());
+    return [1, 3, 5, 6].includes(today.getDay()) && !this.metric(profileId, dayKey(today));
   }
 
-  /** Guarda la medición de la semana de `day`; sustituye a cualquier otra de esa misma semana. */
-  saveMetric(profileId: ProfileId, day: string, weightKg: number, bodyFatPercent: number | null): Promise<void> {
+  /** Cada guardado crea un pesaje. Solo indicar `existingId` cuando se está corrigiendo uno concreto. */
+  saveMetric(profileId: ProfileId, day: string, weightKg: number, bodyFatPercent: number | null, existingId?: string): Promise<void> {
+    if (!existingId && !isWeighInTime(new Date(this.now()))) {
+      throw new ValidationError("Los nuevos pesajes se guardan de 07:00 a 12:00 del mediodía.");
+    }
     validateBodyWeight(weightKg);
     validateBodyFat(bodyFatPercent);
-    const week = weekOf(day);
-    const others = this.metrics(profileId).filter((metric) => weekOf(metric.day) !== week);
-    const before = others.filter((metric) => metric.day < day).at(-1);
-    const after = others.find((metric) => metric.day > day);
-    for (const neighbour of [before, after]) {
-      if (neighbour) validateBodyWeightChange(weightKg, neighbour.weightKg, weeksBetween(neighbour.day, day));
+    const existing = existingId ? this.metricsById.get(existingId) : undefined;
+    if (existingId && (!existing || existing.profileId !== profileId || existing.day !== day)) {
+      throw new ValidationError("El pesaje ya no existe o pertenece a otro perfil.");
     }
-    const replaced = this.allMetrics(profileId).filter((metric) => weekOf(metric.day) === week && metric.day !== day);
-    const id = metricId(profileId, day);
+    for (const other of this.metrics(profileId)) {
+      if (other.id !== existingId) validateBodyWeightChange(weightKg, other.weightKg, weeksBetween(other.day, day));
+    }
+    const id = existingId ?? `${metricId(profileId, day)}|${crypto.randomUUID()}`;
     const now = this.now();
-    const existing = this.metricsById.get(id);
+    const previousTime = this.metric(profileId, day)?.measuredAt;
+    const measuredAt = existing?.measuredAt ?? new Date(Math.max(
+      Date.parse(now), previousTime ? Date.parse(previousTime) + 1 : 0,
+    )).toISOString();
     const metric: BodyMetric = {
       id,
       profileId,
       day,
       weightKg,
       bodyFatPercent,
-      measuredAt: existing?.measuredAt ?? now,
+      measuredAt,
       updatedAt: now,
     };
-    for (const old of replaced) this.metricsById.delete(old.id);
     this.metricsById.set(id, metric);
-    return this.persist([...replaced.map((old) => ({ store: "metrics" as const, delete: old.id })), { store: "metrics", put: metric }]);
+    return this.persist([{ store: "metrics", put: metric }]);
   }
 
-  private allMetrics(profileId: ProfileId): BodyMetric[] {
-    return [...this.metricsById.values()]
-      .filter((metric) => metric.profileId === profileId)
-      .sort((a, b) => a.day.localeCompare(b.day));
-  }
-
-  deleteMetric(profileId: ProfileId, day: string): Promise<void> {
-    const id = metricId(profileId, day);
+  deleteMetric(profileId: ProfileId, id: string): Promise<void> {
+    if (this.metricsById.get(id)?.profileId !== profileId) return Promise.resolve();
     this.metricsById.delete(id);
     return this.persist([{ store: "metrics", delete: id }]);
   }

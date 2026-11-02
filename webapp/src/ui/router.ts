@@ -69,6 +69,46 @@ export function goBack(current: Route): void {
   }
 }
 
+/**
+ * Hojas encima de la pantalla (la «i» de un ejercicio) con una entrada propia en el historial, para que el gesto de
+ * volver de iOS solo las cierre. Una entrada de hoja sin hoja abierta (la deja el gesto de avanzar desde el borde
+ * derecho, que vuelve a una hoja ya cerrada) se salta: si no, hacía falta volver dos veces para salir de la sesión.
+ */
+let sheetClose: (() => void) | null = null;
+
+function isSheetEntry(): boolean {
+  const state = history.state as { sheet?: boolean; exerciseInfo?: boolean } | null;
+  return state?.sheet === true || state?.exerciseInfo === true;
+}
+
+/** Abre una hoja con su entrada en el historial. Devuelve la limpieza para cuando la hoja desaparece. */
+export function openSheetEntry(onClose: () => void): () => void {
+  if (!isSheetEntry()) history.pushState({ sheet: true }, "");
+  sheetClose = onClose;
+  return () => {
+    if (sheetClose === onClose) sheetClose = null;
+  };
+}
+
+/** Cierra la hoja quitando su entrada del historial, igual que el gesto de volver. */
+export function closeSheetEntry(onClose: () => void): void {
+  if (sheetClose === onClose && isSheetEntry()) {
+    history.back();
+    return;
+  }
+  if (sheetClose === onClose) sheetClose = null;
+  onClose();
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("popstate", () => {
+    const close = sheetClose;
+    sheetClose = null;
+    close?.();
+    if (isSheetEntry()) history.back();
+  });
+}
+
 export function useRoute(): Route {
   const [route, setRoute] = useState<Route>(() => parseRoute(location.hash));
   useEffect(() => {

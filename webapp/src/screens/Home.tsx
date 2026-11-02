@@ -59,7 +59,7 @@ export function Home(props: { profile: Profile }) {
       {metricDue ? (
         <a class="notice metric-reminder" href="#/progress" data-testid="metric-reminder">
           <span aria-hidden="true">⚖️</span>{" "}
-          {latest ? "Han pasado 7 días: toca registrar peso y grasa de esta semana." : "Registra tu peso y grasa de esta semana."}
+          Hoy toca pesarse. Guarda tu peso para calcular la media semanal.
         </a>
       ) : null}
       <div class="stack home-tiles">

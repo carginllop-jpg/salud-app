@@ -17,14 +17,14 @@ const MONDAY = new Date(2026, 9, 26, 10);
 
 test.beforeEach(async ({ page, context }, testInfo) => {
   // El service worker puede evitar la interceptación de rutas en la web publicada.
-  // Estas pruebas de gráficos aíslan fetch antes de que arranque la sincronización.
-  if (testInfo.title.includes("focas")) {
+  // Las pruebas de gráficos y calendario aíslan fetch antes de que arranque la sincronización.
+  if (testInfo.title.includes("focas") || testInfo.title.includes("descansos y adelantar") || testInfo.title.includes("pesajes") || testInfo.title.includes("peso y grasa")) {
     await context.addInitScript(() => {
       const originalFetch = window.fetch.bind(window);
       window.fetch = (input, init) => {
         const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
         if (new URL(url, location.href).hostname === "health-tracker-sync.health-tracker-sync.workers.dev") {
-          return Promise.reject(new TypeError("Nube desactivada en la prueba de gráficos"));
+          return Promise.reject(new TypeError("Nube desactivada en la prueba"));
         }
         return originalFetch(input, init);
       };
@@ -119,6 +119,44 @@ test("EN CURSO solo con datos, pasa a HOY y la semana se reorganiza", async ({ p
   await expect(page.getByTestId("tile-training")).toHaveCount(0);
 });
 
+for (const profile of ["carlos", "cristian"] as const) {
+  test(`${profile}: respeta los descansos y adelantar PUSH desplaza el calendario`, async ({ page }) => {
+    await page.clock.setFixedTime(new Date(2026, 9, 28, 10));
+    await page.goto("./");
+    await chooseProfile(page, profile);
+    await page.getByTestId("tile-training").click();
+    for (const [date, workout] of [[28, 3], [29, 4]] as const) {
+      await page.clock.setFixedTime(new Date(2026, 9, date, 10));
+      await page.reload();
+      await page.locator(`[data-workout="${workout}"]`).click();
+      await page.getByTestId("weight-0-1").fill("40");
+      await page.getByTestId("finish").click();
+    }
+    const titles = page.locator(".stack > .card-button .tile-title, .stack > .card-button .rest-title");
+    await page.clock.setFixedTime(new Date(2026, 9, 30, 10));
+    await page.reload();
+    await expect(titles).toHaveText(["PIERNA", "TORSO", "DESCANSO", "DESCANSO", "PUSH", "PULL", "DESCANSO"]);
+    await expect(page.locator("[data-today]")).toContainText("DESCANSO");
+
+    await page.clock.setFixedTime(new Date(2026, 9, 31, 10));
+    await page.reload();
+    await expect(page.locator("[data-today]")).toContainText("DESCANSO");
+    await page.locator('[data-workout="1"]').click();
+    await page.getByTestId("weight-0-1").fill("40");
+    await swipe(page, "right");
+    await expect(page.locator("[data-today]")).toContainText("EN CURSO");
+    await expect(titles).toHaveText(["TORSO", "DESCANSO", "PUSH", "PULL", "DESCANSO", "PIERNA", "TORSO"]);
+    await page.reload();
+    await expect(titles).toHaveText(["TORSO", "DESCANSO", "PUSH", "PULL", "DESCANSO", "PIERNA", "TORSO"]);
+    await page.locator("[data-today]").click();
+    await page.getByTestId("finish").click();
+    await expect(page.locator("[data-today]")).toContainText("HECHO");
+    await page.clock.setFixedTime(new Date(2026, 10, 1, 10));
+    await page.reload();
+    await expect(titles).toHaveText(["DESCANSO", "PUSH", "PULL", "DESCANSO", "PIERNA", "TORSO", "DESCANSO"]);
+  });
+}
+
 test("sesión: reps por defecto, peso anterior, +15 %, porcentaje y acabados al final", async ({ page }) => {
   await page.goto("./");
   await chooseProfile(page, "cristian");
@@ -208,17 +246,19 @@ test("peso y grasa por perfil, sin mezclar datos", async ({ page }) => {
   await page.getByTestId("today-fat").fill("17");
   await page.getByTestId("save-today").click();
   await expect(page.getByTestId("save-today")).toHaveText("Guardado ✓");
-  // Los campos se vacían y lo registrado se ve junto a «ESTA SEMANA».
+  // Los campos se vacían y el último pesaje se ve junto a «HOY».
   await expect(page.getByTestId("today-weight")).toHaveValue("");
   await expect(page.getByTestId("today-fat")).toHaveValue("");
-  await expect(page.getByTestId("week-metric")).toHaveText("88,4 kg17 %");
+  await expect(page.getByTestId("today-metric")).toHaveText("88,4 kg17 %");
+  await expect(page.getByTestId("weekly-metric-2026-10-26")).toContainText("88,4 kg");
+  await expect(page.getByTestId("weekly-metric-2026-10-26")).toContainText("1 pesaje");
   await expect(page.getByTestId("save-today")).toHaveClass(/button-saved/);
-  await expect(page.getByTestId("save-today")).toHaveText("Guardar medición de la semana", { timeout: 6_000 });
+  await expect(page.getByTestId("save-today")).toHaveText("Guardar pesaje", { timeout: 6_000 });
   await expect(page.getByTestId("metric-2026-10-26")).toContainText("88,4");
-  await expect(page.getByTestId("metric-2026-10-26")).toContainText("S44 - 2026");
+  await expect(page.getByTestId("metric-2026-10-26")).toContainText("26 oct 2026");
   // Una medición se corrige, pero no se puede borrar.
   await page.getByTestId("metric-2026-10-26").click();
-  await expect(page.getByRole("dialog")).toContainText("S44 - 2026");
+  await expect(page.getByRole("dialog")).toContainText(/26 oct 2026/i);
   await expect(page.getByRole("button", { name: "Borrar" })).toHaveCount(0);
   await page.getByRole("button", { name: "Cancelar" }).click();
   await expect(page.locator(".body-chart")).toContainText("44");
@@ -231,6 +271,62 @@ test("peso y grasa por perfil, sin mezclar datos", async ({ page }) => {
   await page.getByTestId("tile-progress").click();
   await expect(page.getByTestId("metrics-empty")).toBeVisible();
 });
+
+for (const profile of ["carlos", "cristian"] as const) {
+  test(`${profile}: conserva todos los pesajes y muestra las medias semanales`, async ({ page }) => {
+    await page.goto("./");
+    await chooseProfile(page, profile);
+    await page.getByTestId("tile-progress").click();
+    for (const [day, weight] of [[26, "74"], [28, "74,4"], [30, "74,2"], [31, "73,8"]] as const) {
+      await page.clock.setFixedTime(new Date(2026, 9, day, 10));
+      await page.reload();
+      await page.getByTestId("today-weight").fill(weight);
+      await page.getByTestId("save-today").click();
+      await expect(page.getByTestId(`metric-2026-10-${day}`)).toHaveCount(1);
+    }
+    const week = page.getByTestId("weekly-metric-2026-10-26");
+    await expect(week).toContainText("74,1 kg");
+    await expect(week).toContainText("4 pesajes");
+    // Otro pesaje del sábado se añade; no sustituye al anterior.
+    await page.getByTestId("today-weight").fill("74,3");
+    await page.getByTestId("save-today").click();
+    await expect(page.getByTestId("metric-2026-10-31")).toHaveCount(2);
+    await expect(week).toContainText("74,14 kg");
+    await expect(week).toContainText("5 pesajes");
+    await page.reload();
+    await expect(week).toContainText("74,14 kg");
+    // Corregir el lunes modifica solo ese registro y recalcula la media.
+    await page.getByTestId("metric-2026-10-26").click();
+    const editor = page.getByRole("dialog");
+    await editor.locator("input").first().fill("74,5");
+    await editor.getByRole("button", { name: "Guardar", exact: true }).click();
+    await expect(editor).toHaveCount(0);
+    await expect(week).toContainText("74,24 kg");
+    await expect(week).toContainText("5 pesajes");
+    await page.clock.setFixedTime(new Date(2026, 10, 2, 10));
+    await page.reload();
+    await page.getByTestId("today-weight").fill("74");
+    await page.getByTestId("save-today").click();
+    await expect(page.getByTestId("weekly-metric-2026-11-02")).toContainText("74 kg");
+    await expect(page.getByTestId("weekly-metric-2026-11-02")).toContainText("1 pesaje");
+    await expect(week).toContainText("74,24 kg");
+    await expect(page.locator('[data-testid^="metric-20"]')).toHaveCount(6);
+    await expect(page.getByRole("img", { name: /^Peso y grasa corporal/ })).toHaveAttribute("aria-label", /2 medias semanales/);
+    // A mediodía se bloquean nuevas entradas, pero se puede corregir el historial.
+    await page.clock.setFixedTime(new Date(2026, 10, 2, 12));
+    await page.reload();
+    await expect(page.getByTestId("today-weight")).toBeDisabled();
+    await expect(page.getByTestId("save-today")).toBeDisabled();
+    await expect(page.getByTestId("save-today")).toHaveText("Disponible de 07:00 a 12:00");
+    await page.getByTestId("metric-2026-11-02").click();
+    await page.getByRole("dialog").locator("input").first().fill("74,2");
+    await page.getByRole("dialog").getByRole("button", { name: "Guardar", exact: true }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByTestId("weekly-metric-2026-11-02")).toContainText("74,2 kg");
+    await expect(page.locator('[data-testid^="metric-20"]')).toHaveCount(6);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  });
+}
 
 test("el tema claro u oscuro se elige en Ajustes y se conserva", async ({ page }) => {
   await page.goto("./");
@@ -254,8 +350,8 @@ test("la dieta muestra las cuatro comidas con sus cantidades", async ({ page }) 
   await page.getByTestId("tile-diet").click();
   await expect(page.getByText("2 huevos + Claras · 100 g")).toBeVisible();
   await page.getByTestId("meal-cena").click();
-  await expect(page.getByText("Patata o boniato · 300 g")).toBeVisible();
-  await expect(page.getByText("Ñoquis · 150 g")).toHaveCount(0);
+  await expect(page.getByText("Patata o boniato · 550 g")).toBeVisible();
+  await expect(page.getByText("Ñoquis · 280 g")).toHaveCount(0);
 });
 
 test("en COMIDA la barra de comidas queda fija y deslizar cambia de comida", async ({ page }) => {
@@ -415,7 +511,9 @@ test("frutas: sandía y melón solo en verano, postre en una columna", async ({ 
   await expect(fruit).toContainText("Kiwi · 75 g1 pieza");
   await expect(fruit).toContainText("Plátano · 55 g½ pieza");
   await expect(fruit).not.toContainText("Sandía");
-  // El postre solo aparece en comida y cena.
+  // El postre solo aparece en la cena.
+  await expect(page.getByTestId("dessert")).toHaveCount(0);
+  await page.getByTestId("meal-comida").click();
   await expect(page.getByTestId("dessert")).toHaveCount(0);
   await page.getByTestId("meal-cena").click();
   const dessert = page.getByTestId("dessert");
@@ -545,4 +643,86 @@ test("volumen y récords en focas: cifras visibles y equivalencia compartida con
   await expect(group.getByTestId("bar-volume-value")).toHaveText("4,5");
   await page.goto("./#/history");
   await expect(page.locator(".list-row")).toContainText("volumen 4,5 focas");
+});
+
+test("descanso: 1,5 o 3 min, visible en toda la app, se para y parpadea al acabar", async ({ page }) => {
+  await page.goto("./");
+  await chooseProfile(page, "cristian");
+  await page.getByTestId("tile-training").click();
+  await page.getByTestId("day-1").click();
+  // Parar: vuelve a los dos botones.
+  await page.getByTestId("rest-timer-180").click();
+  await expect(page.getByTestId("rest-timer-buttons")).toHaveCount(0);
+  await expect(page.getByTestId("rest-timer-time")).toHaveText("3:00");
+  await page.getByTestId("rest-timer-stop").click();
+  await expect(page.getByTestId("rest-timer")).toHaveCount(0);
+  await expect(page.getByTestId("rest-timer-buttons")).toBeVisible();
+
+  await page.getByTestId("rest-timer-90").click();
+  await expect(page.getByTestId("rest-timer-time")).toHaveText("1:30");
+  // Fuera del entrenamiento sigue a la vista; los botones solo están dentro.
+  await page.goto("./#/");
+  await expect(page.getByTestId("rest-timer")).toBeVisible();
+  await expect(page.getByTestId("rest-timer-buttons")).toHaveCount(0);
+  await page.clock.setFixedTime(new Date(MONDAY.getTime() + 60_000));
+  await expect(page.getByTestId("rest-timer-time")).toHaveText("0:30");
+  // Al acabar parpadean los bordes hasta tocar la pantalla.
+  await page.clock.setFixedTime(new Date(MONDAY.getTime() + 91_000));
+  await expect(page.getByTestId("rest-timer-alarm")).toBeVisible();
+  await expect(page.getByTestId("rest-timer")).toHaveCount(0);
+  await page.getByTestId("rest-timer-alarm").click();
+  await expect(page.getByTestId("rest-timer-alarm")).toHaveCount(0);
+  await expect(page.getByTestId("profile-name")).toBeVisible();
+
+  // Sin tocar, el parpadeo se apaga solo a los 10 s.
+  await page.goto("./#/training");
+  await page.getByTestId("day-1").click();
+  await page.getByTestId("rest-timer-90").click();
+  await page.clock.setFixedTime(new Date(MONDAY.getTime() + 185_000));
+  await expect(page.getByTestId("rest-timer-alarm")).toBeVisible();
+  await page.clock.setFixedTime(new Date(MONDAY.getTime() + 196_000));
+  await expect(page.getByTestId("rest-timer-alarm")).toHaveCount(0);
+  await expect(page.getByTestId("rest-timer-buttons")).toBeVisible();
+});
+
+test("sesión: OK tras el peso pasa a la serie siguiente y las rest-pause traen 15 reps", async ({ page }) => {
+  await page.goto("./");
+  await chooseProfile(page, "cristian");
+  await page.getByTestId("tile-training").click();
+  await page.getByTestId("day-1").click();
+  await page.getByTestId("weight-0-1").fill("80");
+  await page.getByTestId("weight-0-1").press("Enter");
+  await expect(page.getByTestId("weight-0-2")).toBeFocused();
+  // Sin repeticiones en la serie, primero va a ellas.
+  await page.getByTestId("reps-0-2").fill("");
+  await page.getByTestId("weight-0-2").fill("80");
+  await page.getByTestId("weight-0-2").press("Enter");
+  await expect(page.getByTestId("reps-0-2")).toBeFocused();
+  await page.getByTestId("reps-0-2").fill("8");
+  await page.getByTestId("reps-0-2").press("Enter");
+  await expect(page.getByTestId("weight-0-3")).toBeFocused();
+
+  // Las series rest-pause no tienen objetivo de repeticiones: vienen con 15.
+  const restPauseRows = page.locator(".set-row").filter({ has: page.locator(".set-label .accent", { hasText: "R-P" }) });
+  expect(await restPauseRows.count()).toBeGreaterThan(0);
+  for (const reps of await restPauseRows.locator('input[data-field="reps"]').all()) await expect(reps).toHaveValue("15");
+});
+
+test("tras cerrar la «i», el gesto de avanzar no deja una pantalla repetida al volver", async ({ page }) => {
+  await page.goto("./");
+  await chooseProfile(page, "cristian");
+  await page.getByTestId("tile-training").click();
+  await page.getByTestId("day-1").click();
+  await page.getByTestId("info-0").click();
+  await expect(page.getByTestId("exercise-info")).toBeVisible();
+  await page.getByTestId("exercise-info").getByRole("button", { name: "Cerrar", exact: true }).click();
+  await expect(page.getByTestId("exercise-info")).toHaveCount(0);
+  // Avanzar (desde el borde derecho en iOS) lleva a la entrada de la hoja ya cerrada: se salta sola.
+  await page.evaluate(() => history.forward());
+  await expect.poll(() => page.evaluate(() => (history.state as { sheet?: boolean } | null)?.sheet === true)).toBe(false);
+  await page.waitForTimeout(300);
+  await expect(page.getByTestId("exercise-info")).toHaveCount(0);
+  // Una sola vez atrás vuelve a ENTRENE.
+  await page.evaluate(() => history.back());
+  await expect(page).toHaveURL(/#\/training/);
 });

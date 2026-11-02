@@ -450,7 +450,7 @@ p {
   min-width: 7.5em;
 }
 
-/* Junto a «ESTA SEMANA»: lo ya registrado, p. ej. «76 kg   10 %». */
+/* Junto a «HOY»: el último pesaje registrado, p. ej. «76 kg   10 %». */
 .week-metric {
   font-size: 0.95em;
   white-space: nowrap;
@@ -932,6 +932,12 @@ select:focus {
   gap: 12px;
 }
 
+.metric-date {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
 .kv {
   padding: 6px 0;
   border-bottom: 1px solid var(--line);
@@ -1341,3 +1347,88 @@ a {
 /* Cifras legibles en cada barra, también con meses de historial. */
 .bar-chart-scroll { width: 100%; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
 .chart-bar-value { fill: var(--fg); font-family: var(--mono); font-size: 11px; font-weight: 700; }
+
+/* ---- Temporizador de descanso ---- */
+
+.rest-timer-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.rest-timer-start {
+  font-size: 0.85em;
+}
+
+/* Mientras corre la cuenta atrás, los botones dejan su hueco y encima va la cuenta atrás. */
+.rest-timer-slot {
+  height: 44px;
+}
+
+/* En las pantallas sin botones, la franja superior crece para que la cuenta atrás no tape el contenido. */
+.timer-on .header-bare {
+  padding-top: calc(env(safe-area-inset-top) + 60px);
+}
+
+.rest-timer {
+  position: fixed;
+  z-index: 30;
+  top: calc(env(safe-area-inset-top) + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 44px;
+  padding: 0 5px 0 20px;
+  border: 1.5px solid var(--accent);
+  border-radius: 999px;
+  background: var(--bg);
+  font-family: var(--mono);
+  font-size: 1.25em;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.rest-timer-stop {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* El botón se ve pequeño, pero se puede pulsar en 44 pt. */
+.rest-timer-stop {
+  position: relative;
+}
+
+.rest-timer-stop::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+}
+
+.rest-timer-stop span {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--on-accent);
+}
+
+.rest-timer-alarm {
+  position: fixed;
+  z-index: 40;
+  inset: 0;
+  box-shadow: inset 0 0 0 12px var(--accent);
+  animation: rest-timer-blink 0.6s steps(1) infinite;
+}
+
+@keyframes rest-timer-blink {
+  50% {
+    box-shadow: inset 0 0 0 12px transparent;
+  }
+}

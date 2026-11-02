@@ -119,7 +119,7 @@ describe("copia en la nube", () => {
     expect(b.store.metric("carlos", "2026-10-27")?.weightKg).toBe(85);
 
     clock.advance(1);
-    await b.store.deleteMetric("carlos", "2026-10-27");
+    await b.store.deleteMetric("carlos", b.store.metric("carlos", "2026-10-27")!.id);
     await b.cloud.sync();
     await a.cloud.sync();
     expect(a.store.metric("carlos", "2026-10-27")).toBeUndefined();
@@ -136,9 +136,9 @@ describe("copia en la nube", () => {
 
     server.online = false;
     clock.advance(1);
-    await a.store.saveMetric("carlos", "2026-10-27", 86, null);
+    await a.store.saveMetric("carlos", "2026-10-27", 86, null, a.store.metric("carlos", "2026-10-27")!.id);
     clock.advance(1);
-    await b.store.saveMetric("carlos", "2026-10-27", 87, null);
+    await b.store.saveMetric("carlos", "2026-10-27", 87, null, b.store.metric("carlos", "2026-10-27")!.id);
     server.online = true;
 
     await b.cloud.sync();
@@ -146,6 +146,26 @@ describe("copia en la nube", () => {
     await b.cloud.sync();
     expect(a.store.metric("carlos", "2026-10-27")?.weightKg).toBe(87);
     expect(b.store.metric("carlos", "2026-10-27")?.weightKg).toBe(87);
+  });
+
+  it("dos iPhones conservan todos los pesajes de la misma semana y del mismo día", async () => {
+    const server = new FakeServer();
+    const clock = new Clock();
+    const a = await device(server, clock);
+    await a.cloud.activate();
+    const b = await device(server, clock);
+    await b.cloud.recover(a.cloud.recoveryKey!);
+    await a.store.saveMetric("carlos", "2026-10-26", 74, null);
+    await b.store.saveMetric("carlos", "2026-10-28", 74.2, null);
+    await a.store.saveMetric("carlos", "2026-10-28", 74.4, 18);
+    await b.cloud.sync();
+    await a.cloud.sync();
+    await b.cloud.sync();
+    for (const { store } of [a, b]) {
+      expect(store.metrics("carlos")).toHaveLength(3);
+      expect(store.weeklyMetrics("carlos")[0]!.weightKg).toBeCloseTo(74.2);
+      expect(store.weeklyMetrics("carlos")[0]!.count).toBe(3);
+    }
   });
 
   it("sin conexión guarda lo pendiente y lo sube al volver", async () => {

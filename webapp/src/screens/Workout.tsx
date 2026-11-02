@@ -9,7 +9,8 @@ import { validateWeightIncrease, ValidationError } from "../domain/validation";
 import type { SaludStore } from "../data/store";
 import { useStore } from "../ui/context";
 import { Card, Empty, Screen, Tag } from "../ui/components";
-import { navigate } from "../ui/router";
+import { closeSheetEntry, navigate, openSheetEntry } from "../ui/router";
+import { RestTimerButtons } from "../ui/restTimer";
 import { RestActivity } from "./RestActivity";
 
 interface RowText {
@@ -24,6 +25,51 @@ const HIDDEN_NOTES = new Set(["Trabajo pesado y analítico.", "RIR 0 (fallo)."])
 
 const rowKey = (exerciseKey: string, setNumber: number) => `${exerciseKey}|${setNumber}`;
 
+/** Repeticiones que vienen puestas en una serie rest-pause, que no tiene un objetivo fijo. */
+const REST_PAUSE_DEFAULT_REPS = 15;
+
+/** Último toque en la página. El «OK» del teclado de iOS cierra el campo sin tocarla. */
+let lastTouchAt = 0;
+if (typeof window !== "undefined") {
+  const touched = () => {
+    lastTouchAt = Date.now();
+  };
+  window.addEventListener("touchstart", touched, { capture: true, passive: true });
+  window.addEventListener("pointerdown", touched, { capture: true, passive: true });
+}
+
+/**
+ * Tras anotar un peso o unas repeticiones, salta al siguiente campo: del peso a las repeticiones si están vacías y,
+ * si no, al peso de la serie siguiente (o del ejercicio siguiente). En el último campo, cierra el teclado.
+ */
+function focusNextField(input: HTMLInputElement): void {
+  const row = input.closest(".set-row");
+  const rowWeight = row?.querySelector<HTMLInputElement>('input[data-field="weight"]') ?? null;
+  const rowReps = row?.querySelector<HTMLInputElement>('input[data-field="reps"]') ?? null;
+  if (input === rowWeight && rowReps && rowReps.value.trim() === "") {
+    rowReps.focus();
+    return;
+  }
+  const weights = [...document.querySelectorAll<HTMLInputElement>('input[data-field="weight"]')];
+  const next = rowWeight ? weights[weights.indexOf(rowWeight) + 1] : undefined;
+  if (next) next.focus();
+  else input.blur();
+}
+
+/** «Intro» en un teclado físico o «OK» en el de iOS (cierra el campo sin tocar la página ni pasar a otro). */
+function advanceOnEnter(event: KeyboardEvent): void {
+  if (event.key !== "Enter") return;
+  event.preventDefault();
+  focusNextField(event.currentTarget as HTMLInputElement);
+}
+
+function advanceOnDone(event: FocusEvent): void {
+  const input = event.currentTarget as HTMLInputElement;
+  if (event.relatedTarget !== null || document.visibilityState !== "visible") return;
+  if (Date.now() - lastTouchAt < 600 || input.value.trim() === "") return;
+  focusNextField(input);
+}
+
 /**
  * Textos iniciales de cada serie: lo ya anotado en esta sesión y, si no hay nada, el máximo de repeticiones
  * de la serie (15 en 12–15), que queda anotado al poner el peso. Se puede cambiar.
@@ -32,7 +78,7 @@ function initialTexts(store: SaludStore, session: Session, unit: WeightUnit): Re
   const texts: Record<string, RowText> = {};
   for (const exercise of workoutByKey(session.workoutKey)?.exercises ?? []) {
     for (const target of exercise.targets) {
-      const reps = target.repsMax ?? target.repsMin;
+      const reps = target.repsMax ?? target.repsMin ?? (target.type === "restPause" ? REST_PAUSE_DEFAULT_REPS : null);
       if (reps !== null) texts[rowKey(exercise.key, target.setNumber)] = { weight: "", reps: String(reps) };
     }
   }
@@ -131,6 +177,7 @@ export function Workout(props: { profile: Profile; sessionId: string }) {
     <Screen
       title={workout.title}
       route={route}
+      subheader={isRest ? undefined : <RestTimerButtons />}
       titleAside={
         <span class="session-percent" data-testid="session-percent">
           {percent} %
@@ -277,6 +324,10 @@ function ExerciseCard(props: {
                 placeholder={unit}
                 value={text.weight}
                 onInput={(event) => props.onField(exercise.key, setNumber, "weight", event.currentTarget.value)}
+                onKeyDown={advanceOnEnter}
+                onBlur={advanceOnDone}
+                enterKeyHint="next"
+                data-field="weight"
                 aria-label={`Peso, serie ${setNumber}, en ${unit}`}
                 data-testid={`weight-${id}`}
               />
@@ -287,6 +338,10 @@ function ExerciseCard(props: {
                 placeholder="reps"
                 value={text.reps}
                 onInput={(event) => props.onField(exercise.key, setNumber, "reps", event.currentTarget.value)}
+                onKeyDown={advanceOnEnter}
+                onBlur={advanceOnDone}
+                enterKeyHint="next"
+                data-field="reps"
                 aria-label={`Repeticiones, serie ${setNumber}`}
                 data-testid={`reps-${id}`}
               />
@@ -337,16 +392,9 @@ export function ExerciseInfo(props: { exercise: Pick<ExerciseTemplate, "key" | "
   const [photoLoaded, setPhotoLoaded] = useState(false);
   // El gesto de volver de iOS (desde el borde) retrocede en el historial: con una entrada propia, solo cierra
   // esta hoja y deja en la sesión. Al cerrarla de otra forma se quita esa entrada.
-  useEffect(() => {
-    history.pushState({ exerciseInfo: true }, "");
-    const onPop = () => props.onClose();
-    window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
-  }, []);
-  const close = () => {
-    if ((history.state as { exerciseInfo?: boolean } | null)?.exerciseInfo) history.back();
-    else props.onClose();
-  };
+  const [onClose] = useState(() => props.onClose);
+  useEffect(() => openSheetEntry(onClose), []);
+  const close = () => closeSheetEntry(onClose);
   // Deslizar a la derecha (volver) cierra la hoja y deja en el entrenamiento, sin salir a ENTRENE.
   const [swipeStart, setSwipeStart] = useState<{ x: number; y: number } | null>(null);
   const endSwipe = (x: number, y: number) => {

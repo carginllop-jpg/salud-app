@@ -2,7 +2,7 @@
 // así el contenido transcrito de los PDF es idéntico en ambas.
 import trainingJson from "../../../HealthTracker/Resources/Seed/training.json";
 import dietJson from "../../../HealthTracker/Resources/Seed/diet.json";
-import type { IntensityMethod, MuscleGroup, Profile, SetType } from "./types";
+import type { IntensityMethod, MuscleGroup, Profile, ProfileId, SetType } from "./types";
 
 export const PROFILES: readonly Profile[] = [
   { id: "cristian", name: "CRISTIAN", emoji: "🐀" },
@@ -480,12 +480,35 @@ export interface DietPlan {
   disclaimer: string;
   meals: MealSeed[];
   notes: DietNoteSeed[];
+  /** Si no se indica, el plan original lleva postre en comida y cena. */
+  dessertMealKeys?: readonly string[];
 }
 
 /** Nombres cortos y concretos para que cada opción quepa en una línea. */
 const FOOD_RENAMES: Record<string, string> = {
   "Carne blanca / pescado blanco": "Pechuga / Merluza",
   "Carne roja / pescado azul": "Ternera / Cerdo / Salmón",
+};
+
+/** Raciones ajustadas para Carlos. */
+const CARLOS_CARBOHYDRATE_PORTIONS: Record<string, Record<string, number>> = {
+  desayuno: { Avena: 80, Cereales: 80, Pan: 100 },
+  comida: { "Patata o boniato": 500, "Arroz o pasta": 125, Ñoquis: 250 },
+  merienda: { Avena: 90, Cereales: 90, Pan: 120 },
+  cena: { "Patata o boniato": 500, "Arroz o pasta": 125 },
+};
+
+const CARLOS_PROTEIN_PORTIONS: Record<string, number> = {
+  "Pechuga / Merluza": 180,
+  "Ternera / Cerdo / Salmón": 150,
+};
+
+/** Cristian parte del plan de Carlos, con algo más de hidratos. */
+const CRISTIAN_CARBOHYDRATE_PORTIONS: Record<string, Record<string, number>> = {
+  desayuno: { Avena: 90, Cereales: 90, Pan: 120 },
+  comida: { "Patata o boniato": 550, "Arroz o pasta": 140, Ñoquis: 280 },
+  merienda: { Avena: 90, Cereales: 90, Pan: 120 },
+  cena: { "Patata o boniato": 550, "Arroz o pasta": 140 },
 };
 
 /** Pautas añadidas, más cortas que en el plan original. */
@@ -559,6 +582,43 @@ function withUserAdditions(plan: DietPlan): DietPlan {
 }
 
 export const DIET: DietPlan = withUserAdditions(dietJson as DietPlan);
+
+function withDietPortions(
+  plan: DietPlan,
+  carbohydratePortions: Record<string, Record<string, number>>,
+  proteinPortions?: Record<string, number>,
+): DietPlan {
+  return {
+    ...plan,
+    meals: plan.meals.map((meal) => ({
+      ...meal,
+      categories: meal.categories.map((category) => {
+        const portions =
+          category.kind === "carbohydrate"
+            ? carbohydratePortions[meal.key]
+            : category.kind === "protein" ? proteinPortions : undefined;
+        if (!portions) return category;
+        return {
+          ...category,
+          alternatives: category.alternatives.map((alternative) =>
+            alternative.map((food) => portions[food.food] === undefined ? food : { ...food, grams: portions[food.food] }),
+          ),
+        };
+      }),
+    })),
+  };
+}
+
+const CARLOS_DIET = withDietPortions(
+  { ...DIET, dessertMealKeys: ["cena"] },
+  CARLOS_CARBOHYDRATE_PORTIONS,
+  CARLOS_PROTEIN_PORTIONS,
+);
+const CRISTIAN_DIET = withDietPortions(CARLOS_DIET, CRISTIAN_CARBOHYDRATE_PORTIONS);
+
+export function dietForProfile(profileId: ProfileId): DietPlan {
+  return profileId === "carlos" ? CARLOS_DIET : CRISTIAN_DIET;
+}
 
 /**
  * Suplementos de una comida: su toma, sin título (ya se está en esa comida) y con la cantidad a la derecha,

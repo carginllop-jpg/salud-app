@@ -69,6 +69,44 @@ describe("perfiles", () => {
   });
 });
 
+describe("calendario de ENTRENE", () => {
+  it.each(["carlos", "cristian"] as const)("%s: conserva descansos y persiste el desplazamiento al adelantar PUSH", async (profileId) => {
+    const factory = new IDBFactory();
+    let now = new Date(2026, 9, 28, 10);
+    const options = { factory, name: "schedule", clock: () => now };
+    let store = await SaludStore.open(options);
+    const keys = () => store.schedule(profileId).map((day) => day.workoutKey);
+    const entry = { weightKg: 40, reps: 10, rir: null, completed: true };
+    for (const [date, key] of [[28, "d3"], [29, "d4"]] as const) {
+      now = new Date(2026, 9, date, 10);
+      const session = store.openSession(profileId, key);
+      await store.saveSet(session.id, firstExerciseKey(key), 1, entry);
+      await store.finishSession(session.id);
+    }
+    now = new Date(2026, 9, 30, 10);
+    expect(keys()).toEqual(["d3", "d4", null, null, "d1", "d2", null]);
+    now = new Date(2026, 9, 31, 10);
+    expect(keys()).toEqual(["d4", null, null, "d1", "d2", null, "d3"]);
+    const push = store.openSession(profileId, "d1");
+    // Consultar el entrenamiento no equivale a empezarlo.
+    expect(keys()[2]).toBeNull();
+    await store.saveSet(push.id, firstExerciseKey("d1"), 1, entry);
+    expect(keys()).toEqual(["d4", null, "d1", "d2", null, "d3", "d4"]);
+    await store.flush();
+    store.close();
+    store = await SaludStore.open(options);
+    expect(store.currentWorkoutKey(profileId)).toBe("d1");
+    expect(keys()).toEqual(["d4", null, "d1", "d2", null, "d3", "d4"]);
+    await store.finishSession(push.id);
+    expect(store.schedule(profileId)[2]).toMatchObject({ status: "done", sessionId: push.id });
+    now = new Date(2026, 10, 1, 10);
+    expect(keys()).toEqual([null, "d1", "d2", null, "d3", "d4", null]);
+    const otherProfile = profileId === "carlos" ? "cristian" : "carlos";
+    expect(store.schedule(otherProfile)[2]?.workoutKey).toBe("d1");
+    store.close();
+  });
+});
+
 describe("entrenamientos", () => {
   it("la sugerencia sigue a la última sesión completada", async () => {
     const { store, clock } = await openStore();
@@ -157,18 +195,59 @@ describe("entrenamientos", () => {
 });
 
 describe("métricas corporales", () => {
-  it("una medición por semana: la última sustituye a la anterior", async () => {
-    const { store } = await openStore();
-    await store.saveMetric("carlos", "2026-10-27", 85.4, null);
-    await store.saveMetric("carlos", "2026-10-28", 85, 18);
-    expect(store.metrics("carlos").map((metric) => [metric.day, metric.weightKg, metric.bodyFatPercent])).toEqual([["2026-10-28", 85, 18]]);
-    expect(store.metric("carlos", "2026-10-27")).toBeUndefined();
-    expect(store.metricForWeek("carlos", "2026-11-01")?.weightKg).toBe(85);
-
-    await store.saveMetric("carlos", "2026-11-03", 86, null);
-    expect(store.metrics("carlos")).toHaveLength(2);
-    await store.deleteMetric("carlos", "2026-11-03");
+  it("solo permite nuevos pesajes de 07:00 a 12:00, pero deja corregir los anteriores a cualquier hora", async () => {
+    let now = new Date(2026, 9, 31, 6, 59);
+    const store = await SaludStore.open({ factory: new IDBFactory(), name: "hours", clock: () => now });
+    expect(() => store.saveMetric("carlos", "2026-10-31", 74, null)).toThrow("07:00 a 12:00");
+    now = new Date(2026, 9, 31, 7, 0);
+    await store.saveMetric("carlos", "2026-10-31", 74, null);
+    const id = store.metric("carlos", "2026-10-31")!.id;
+    now = new Date(2026, 9, 31, 12, 0);
+    expect(() => store.saveMetric("carlos", "2026-10-31", 74.1, null)).toThrow("07:00 a 12:00");
+    now = new Date(2026, 9, 31, 18, 0);
+    await store.saveMetric("carlos", "2026-10-31", 74.2, null, id);
     expect(store.metrics("carlos")).toHaveLength(1);
+    expect(store.metric("carlos", "2026-10-31")!.weightKg).toBe(74.2);
+  });
+
+  it("conserva todos los pesajes, incluso del mismo día, y recalcula la media al corregir uno", async () => {
+    const { store, factory, clock } = await openStore();
+    for (const [day, weight] of [["2026-10-26", 74.4], ["2026-10-28", 74], ["2026-10-30", 73.8], ["2026-10-31", 74.2], ["2026-10-31", 74]] as const) {
+      await store.saveMetric("carlos", day, weight, day === "2026-10-28" ? 18 : null);
+    }
+    expect(store.metrics("carlos").map((metric) => metric.weightKg)).toEqual([74.4, 74, 73.8, 74.2, 74]);
+    expect(store.metric("carlos", "2026-10-26")?.weightKg).toBe(74.4);
+    expect(store.metric("carlos", "2026-10-31")?.weightKg).toBe(74);
+    expect(store.weeklyMetrics("carlos")[0]).toMatchObject({ week: "2026-10-26", count: 5, bodyFatPercent: 18 });
+    expect(store.weeklyMetrics("carlos")[0]!.weightKg).toBeCloseTo(74.08);
+
+    const first = store.metrics("carlos")[0]!;
+    await store.saveMetric("carlos", first.day, 74.6, null, first.id);
+    expect(store.metrics("carlos")).toHaveLength(5);
+    expect(store.weeklyMetrics("carlos")[0]!.weightKg).toBeCloseTo(74.12);
+    expect(() => store.saveMetric("cristian", first.day, 71, null, first.id)).toThrow("otro perfil");
+    await store.saveMetric("cristian", "2026-10-31", 71, null);
+    expect(store.weeklyMetrics("cristian")[0]).toMatchObject({ weightKg: 71, count: 1 });
+
+    await store.flush();
+    store.close();
+    const { store: reopened } = await openStore(factory, clock);
+    expect(reopened.metrics("carlos")).toHaveLength(5);
+    expect(reopened.weeklyMetrics("carlos")[0]!.weightKg).toBeCloseTo(74.12);
+    const last = reopened.metrics("carlos").at(-1)!;
+    await reopened.deleteMetric("carlos", last.id);
+    expect(reopened.metrics("carlos")).toHaveLength(4);
+  });
+
+  it("conserva los pesajes con el identificador antiguo al añadir los nuevos", async () => {
+    const { store } = await openStore();
+    const legacy = { id: "carlos|2026-10-26", profileId: "carlos" as const, day: "2026-10-26", weightKg: 74, bodyFatPercent: null,
+      measuredAt: "2026-10-26T07:15:00.000Z", updatedAt: "2026-10-26T07:15:00.000Z" };
+    await store.importBackup({ ...store.exportBackup(), metrics: [legacy] });
+    await store.saveMetric("carlos", "2026-10-28", 74.2, null);
+    expect(store.metrics("carlos")[0]).toEqual(legacy);
+    expect(store.weeklyMetrics("carlos")[0]!.weightKg).toBeCloseTo(74.1);
+    expect(store.metrics("carlos")).toHaveLength(2);
   });
 
   it("peso entre 70 y 90 kg con saltos de 4 kg por semana como máximo", async () => {
@@ -185,16 +264,25 @@ describe("métricas corporales", () => {
     expect(() => store.saveMetric("carlos", "2026-10-27", 79.9, null)).toThrow("4 kg");
   });
 
-  it("avisa cuando pasan 7 días desde la última medición", async () => {
+  it("avisa solo lunes, miércoles, viernes y sábado y se oculta al pesarse ese día", async () => {
     const { store, clock } = await openStore();
-    expect(store.metricReminderDue("carlos")).toBe(true);
-    await store.saveMetric("carlos", "2026-10-27", 85, null);
-    expect(store.metricReminderDue("carlos")).toBe(false);
-    clock.advance(6 * 24 * 60);
+    // Martes 27: no es un día de pesaje.
     expect(store.metricReminderDue("carlos")).toBe(false);
     clock.advance(24 * 60);
     expect(store.metricReminderDue("carlos")).toBe(true);
+    await store.saveMetric("carlos", "2026-10-28", 74, null);
+    expect(store.metricReminderDue("carlos")).toBe(false);
     expect(store.metricReminderDue("cristian")).toBe(true);
+    clock.advance(24 * 60); // jueves
+    expect(store.metricReminderDue("carlos")).toBe(false);
+    clock.advance(24 * 60); // viernes
+    expect(store.metricReminderDue("carlos")).toBe(true);
+    clock.advance(24 * 60); // sábado
+    expect(store.metricReminderDue("carlos")).toBe(true);
+    clock.advance(24 * 60); // domingo
+    expect(store.metricReminderDue("carlos")).toBe(false);
+    clock.advance(24 * 60);
+    expect(store.metricReminderDue("carlos")).toBe(true);
   });
 
   it("el tema empieza en automático y se conserva al reabrir", async () => {
@@ -239,7 +327,7 @@ describe("copias de seguridad", () => {
     await store.saveMetric("carlos", "2026-10-27", 85, null);
     const backup = JSON.parse(JSON.stringify(store.exportBackup())) as unknown;
     clock.advance(10);
-    await store.saveMetric("carlos", "2026-10-27", 86, null);
+    await store.saveMetric("carlos", "2026-10-27", 86, null, store.metric("carlos", "2026-10-27")!.id);
     await store.saveMetric("carlos", "2026-11-03", 87, null);
     await store.importBackup(backup);
     expect(store.metrics("carlos").map((metric) => metric.weightKg)).toEqual([86, 87]);

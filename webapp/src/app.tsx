@@ -15,6 +15,7 @@ import { Workout } from "./screens/Workout";
 import { RestDay } from "./screens/RestDay";
 import { CloudContext, StoreContext, useStore } from "./ui/context";
 import { useRoute } from "./ui/router";
+import { RestTimerOverlay } from "./ui/restTimer";
 
 function Routes() {
   const store = useStore();
@@ -35,7 +36,7 @@ function Routes() {
     case "methods":
       return <Methods />;
     case "diet":
-      return <Diet />;
+      return <Diet key={profile.id} profile={profile} />;
     case "progress":
       return <Progress key={profile.id} profile={profile} />;
     case "settings":
@@ -66,6 +67,7 @@ export function App(props: { store: SaludStore; cloud?: CloudSync | null }) {
         <ThemeSync />
         <Banners />
         <Routes />
+        <RestTimerOverlay />
       </CloudContext.Provider>
     </StoreContext.Provider>
   );

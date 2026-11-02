@@ -62,7 +62,7 @@ export interface SetLog {
   updatedAt: string;
 }
 
-/** Una métrica por perfil y día local (`yyyy-MM-dd`). */
+/** Un pesaje independiente; puede haber varios por perfil y día local (`yyyy-MM-dd`). */
 export interface BodyMetric {
   id: string;
   profileId: ProfileId;

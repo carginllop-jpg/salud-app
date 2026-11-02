@@ -26,6 +26,11 @@ const dayTime = new Intl.DateTimeFormat("es-ES", {
   minute: "2-digit",
 });
 const tinyDay = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short" });
+const time = new Intl.DateTimeFormat("es-ES", { hour: "2-digit", minute: "2-digit" });
+
+export function formatTime(date: Date): string {
+  return time.format(date);
+}
 
 export function formatShortDay(date: Date): string {
   return shortDay.format(date);

@@ -1,7 +1,34 @@
 import { MUSCLE_GROUPS } from "./catalog";
-import { startOfWeek } from "./dates";
+import { dateFromDayKey, dayKey, startOfWeek } from "./dates";
 import { round } from "./numbers";
-import type { MuscleGroup } from "./types";
+import type { BodyMetric, MuscleGroup } from "./types";
+
+export interface WeeklyBodyMetric {
+  week: string;
+  weightKg: number;
+  bodyFatPercent: number | null;
+  count: number;
+}
+
+/** Media aritmética de todos los pesajes registrados, de lunes a domingo; sin rellenar días ausentes. */
+export function weeklyBodyMetrics(metrics: readonly BodyMetric[]): WeeklyBodyMetric[] {
+  const groups = new Map<string, BodyMetric[]>();
+  for (const metric of metrics) {
+    const week = dayKey(startOfWeek(dateFromDayKey(metric.day)));
+    const items = groups.get(week) ?? [];
+    items.push(metric);
+    groups.set(week, items);
+  }
+  return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([week, items]) => {
+    const fats = items.flatMap((item) => item.bodyFatPercent === null ? [] : [item.bodyFatPercent]);
+    return {
+      week,
+      weightKg: items.reduce((sum, item) => sum + item.weightKg, 0) / items.length,
+      bodyFatPercent: fats.length ? fats.reduce((sum, value) => sum + value, 0) / fats.length : null,
+      count: items.length,
+    };
+  });
+}
 
 export interface SetSample {
   weightKg: number;

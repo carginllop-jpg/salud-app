@@ -2,9 +2,9 @@ import { dayKey } from "./dates";
 
 /**
  * Semana dinámica. El plan es un ciclo de 7 huecos (lunes a domingo en el PDF), cada uno con un
- * entrenamiento o descanso. El ciclo se ancla en el último entrenamiento hecho y HOY lleva siempre
- * el siguiente entrenamiento (los descansos se saltan), o el que esté EN CURSO. Los días
- * siguientes continúan el ciclo desde hoy, descansos incluidos. Un entrenamiento previsto en un
+ * entrenamiento o descanso. El ciclo se ancla en el último entrenamiento hecho y respeta los
+ * descansos hasta el siguiente entrenamiento. Si se adelanta un entrenamiento y queda EN CURSO,
+ * pasa a hoy y los días siguientes continúan desde él, descansos incluidos. Un entrenamiento previsto en un
  * día ya pasado que no se hizo no se pierde: queda pendiente. Sin historial, hoy es el Día 1.
  * Los días anteriores sin sesión muestran lo que precede a hoy en el ciclo (p. ej. PULL, DESCANSO, PIERNA).
  */
@@ -62,21 +62,14 @@ export function buildSchedule(
   const todayDone = completed.some((item) => startOfDay(item.date).getTime() === todayStart.getTime());
   const currentSlot = current ? pattern.indexOf(current) : -1;
   const anchor = last ? pattern.indexOf(last.workoutKey) : -1;
-  const hasWorkouts = pattern.some((key) => key !== null);
 
   /** Hueco del ciclo que toca en `target` (>= hoy) según el ancla. */
   const projectedSlot = (target: Date): number => {
     let slot = anchor;
     const from = last && anchor >= 0 ? addDays(startOfDay(last.date), 1) : todayStart;
     for (let day = from; day <= target; day = addDays(day, 1)) {
-      if (day.getTime() === todayStart.getTime() && !todayDone) {
-        if (currentSlot >= 0) {
-          slot = currentSlot;
-          continue;
-        }
-        // Hoy toca el siguiente entrenamiento, aunque el plan marque descanso.
-        do slot = (slot + 1) % pattern.length;
-        while (hasWorkouts && pattern[slot] === null);
+      if (day.getTime() === todayStart.getTime() && !todayDone && currentSlot >= 0) {
+        slot = currentSlot;
         continue;
       }
       const candidate = (slot + 1) % pattern.length;

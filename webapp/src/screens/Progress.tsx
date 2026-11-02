@@ -1,6 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { MUSCLE_GROUP_LABELS } from "../domain/catalog";
-import { dateFromDayKey, dayKey, weekLabel } from "../domain/dates";
+import { dateFromDayKey, dayKey, formatShortDay, formatTime, weekLabel } from "../domain/dates";
 import { editableNumber, formatNumber, formatWeight, fromKilograms, parseDecimal, round, toKilograms } from "../domain/numbers";
 import {
   bestWeightForMovement,
@@ -16,6 +16,7 @@ import {
   type ProgressPeriod,
 } from "../domain/progress";
 import type { BodyMetric, MuscleGroup, Profile, WeightUnit } from "../domain/types";
+import { isWeighInTime } from "../domain/weighing";
 import type { SaludStore } from "../data/store";
 import { BarChart, BodyChart, LineChart } from "../ui/charts";
 import { useStore } from "../ui/context";
@@ -42,22 +43,37 @@ export function Progress(props: { profile: Profile }) {
   const toSeals = (points: ChartPoint[]) => points.map((point) => ({ date: point.date, value: seals(point.value, sealKg) ?? 0 }));
 
   const metrics = store.metrics(props.profile.id);
+  const weeklyMetrics = store.weeklyMetrics(props.profile.id);
 
   return (
     <Screen title="EVOLUCIÓN" route={{ name: "progress" }}>
-      {metrics.length > 0 ? (
+      {weeklyMetrics.length > 0 ? (
+        <>
+        <SectionLabel text="Medias semanales" />
         <Card>
           <BodyChart
-            points={metrics.map((metric) => ({
-              date: dateFromDayKey(metric.day),
-              weight: round(fromKilograms(metric.weightKg, unit), 1),
+            points={weeklyMetrics.map((metric) => ({
+              date: dateFromDayKey(metric.week),
+              weight: fromKilograms(metric.weightKg, unit),
               fat: metric.bodyFatPercent,
             }))}
             unit={unit}
           />
+          <ul class="list">
+            {[...weeklyMetrics].reverse().map((metric) => (
+              <li key={metric.week} class="list-row" data-testid={`weekly-metric-${metric.week}`}>
+                <span class="mono">{weekLabel(dateFromDayKey(metric.week))}</span>
+                <span class="mono strong" data-testid="weekly-average">{formatWeight(metric.weightKg, unit, 2)}</span>
+                <span class="small muted">{metric.count} {metric.count === 1 ? "pesaje" : "pesajes"}</span>
+              </li>
+            ))}
+          </ul>
+          <p class="footnote">Media de todos los pesajes de lunes a domingo. No se cuentan los días sin registro.</p>
         </Card>
+        </>
       ) : null}
       <TodayEntry store={store} profile={props.profile} unit={unit} />
+      <p class="footnote">Días de pesaje: lunes, miércoles, viernes y sábado.</p>
 
       <ChipPicker label="Periodo" options={PERIODS} value={period} onChange={setPeriod} testId="period" />
 
@@ -123,7 +139,7 @@ export function Progress(props: { profile: Profile }) {
         )}
       </Card>
 
-      <SectionLabel text="Mediciones" />
+      <SectionLabel text="Todos los pesajes" />
       <Card>
         {metrics.length === 0 ? (
           <p class="muted" data-testid="metrics-empty">
@@ -135,7 +151,10 @@ export function Progress(props: { profile: Profile }) {
               {[...metrics].reverse().map((metric) => (
                 <li key={metric.id} class="list-row">
                   <button class="list-main list-button" onClick={() => setEditing(metric)} data-testid={`metric-${metric.day}`}>
-                    <span class="mono">{weekLabel(dateFromDayKey(metric.day))}</span>
+                    <span class="metric-date mono">
+                      <span>{formatShortDay(dateFromDayKey(metric.day))}</span>
+                      <span class="small muted">{formatTime(new Date(metric.measuredAt))}</span>
+                    </span>
                     <span class="mono strong">{formatWeight(metric.weightKg, unit, 1)}</span>
                     {metric.bodyFatPercent !== null ? <span class="mono muted">{formatNumber(metric.bodyFatPercent, 1)} %</span> : null}
                   </button>
@@ -155,13 +174,26 @@ export function Progress(props: { profile: Profile }) {
 const SAVE_FEEDBACK_MS = 4_000;
 
 function TodayEntry(props: { store: SaludStore; profile: Profile; unit: WeightUnit }) {
-  const today = dayKey(new Date());
-  const existing = props.store.metricForWeek(props.profile.id, today);
-  // Los campos empiezan vacíos y se vacían al guardar; lo registrado esta semana se ve junto al título.
+  const [now, setNow] = useState(() => new Date());
+  const today = dayKey(now);
+  const canWeigh = isWeighInTime(now);
+  const existing = props.store.metric(props.profile.id, today);
+  // Cada guardado añade un pesaje; el último de hoy se ve junto al título.
   const [weight, setWeight] = useState("");
   const [fat, setFat] = useState("");
+  const [saving, setSaving] = useState(false);
   // Sin texto debajo: el propio botón dice si se ha guardado o qué falla.
   const [feedback, setFeedback] = useState<{ kind: "saved" } | { kind: "error"; text: string } | null>(null);
+
+  useEffect(() => {
+    const refresh = () => setNow(new Date());
+    const timer = setInterval(refresh, 15_000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, []);
 
   useEffect(() => {
     if (!feedback) return;
@@ -169,7 +201,8 @@ function TodayEntry(props: { store: SaludStore; profile: Profile; unit: WeightUn
     return () => clearTimeout(timer);
   }, [feedback]);
 
-  const save = () => {
+  const save = async () => {
+    if (saving) return;
     const parsedWeight = parseDecimal(weight);
     if (parsedWeight === null) {
       setFeedback({ kind: "error", text: "Introduce un peso corporal válido." });
@@ -181,21 +214,24 @@ function TodayEntry(props: { store: SaludStore; profile: Profile; unit: WeightUn
       return;
     }
     try {
-      void props.store.saveMetric(props.profile.id, today, toKilograms(parsedWeight, props.unit), parsedFat);
+      setSaving(true);
+      await props.store.saveMetric(props.profile.id, today, toKilograms(parsedWeight, props.unit), parsedFat);
       setFeedback({ kind: "saved" });
       setWeight("");
       setFat("");
     } catch (error) {
       setFeedback({ kind: "error", text: error instanceof Error ? error.message : String(error) });
+    } finally {
+      setSaving(false);
     }
   };
 
   return (
     <>
       <div class="row-between">
-        <SectionLabel text="Esta semana" dot />
+        <SectionLabel text={`Hoy · ${props.profile.name}`} dot />
         {existing ? (
-          <span class="week-metric mono strong" data-testid="week-metric">
+          <span class="week-metric mono strong" data-testid="today-metric">
             {formatNumber(round(fromKilograms(existing.weightKg, props.unit), 1), 1)} {props.unit}
             {existing.bodyFatPercent !== null ? <span class="week-metric-fat">{formatNumber(existing.bodyFatPercent, 1)} %</span> : null}
           </span>
@@ -210,6 +246,7 @@ function TodayEntry(props: { store: SaludStore; profile: Profile; unit: WeightUn
               inputMode="decimal"
               autoComplete="off"
               value={weight}
+              disabled={!canWeigh || saving}
               onInput={(event) => setWeight(event.currentTarget.value)}
               data-testid="today-weight"
             />
@@ -221,6 +258,7 @@ function TodayEntry(props: { store: SaludStore; profile: Profile; unit: WeightUn
               inputMode="decimal"
               autoComplete="off"
               value={fat}
+              disabled={!canWeigh || saving}
               onInput={(event) => setFat(event.currentTarget.value)}
               data-testid="today-fat"
             />
@@ -229,11 +267,13 @@ function TodayEntry(props: { store: SaludStore; profile: Profile; unit: WeightUn
         <button
           class={`primary-button${feedback?.kind === "saved" ? " button-saved" : feedback?.kind === "error" ? " button-error" : ""}`}
           onClick={save}
+          disabled={saving || !canWeigh}
           aria-live="polite"
           data-testid="save-today"
         >
-          {feedback?.kind === "saved" ? "Guardado ✓" : feedback?.kind === "error" ? feedback.text : "Guardar medición de la semana"}
+          {!canWeigh ? "Disponible de 07:00 a 12:00" : saving ? "Guardando…" : feedback?.kind === "saved" ? "Guardado ✓" : feedback?.kind === "error" ? feedback.text : "Guardar pesaje"}
         </button>
+        <p class="footnote">Nuevos pesajes: de 07:00 a 12:00 del mediodía, hora del iPhone.</p>
       </Card>
     </>
   );
@@ -243,8 +283,10 @@ function MetricEditor(props: { store: SaludStore; metric: BodyMetric; unit: Weig
   const [weight, setWeight] = useState(editableNumber(fromKilograms(props.metric.weightKg, props.unit), 2));
   const [fat, setFat] = useState(props.metric.bodyFatPercent === null ? "" : editableNumber(props.metric.bodyFatPercent, 2));
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
-  const save = () => {
+  const save = async () => {
+    if (saving) return;
     const parsedWeight = parseDecimal(weight);
     const parsedFat = fat.trim() === "" ? null : parseDecimal(fat);
     if (parsedWeight === null || (fat.trim() !== "" && parsedFat === null)) {
@@ -252,17 +294,20 @@ function MetricEditor(props: { store: SaludStore; metric: BodyMetric; unit: Weig
       return;
     }
     try {
-      void props.store.saveMetric(props.metric.profileId, props.metric.day, toKilograms(parsedWeight, props.unit), parsedFat);
+      setSaving(true);
+      await props.store.saveMetric(props.metric.profileId, props.metric.day, toKilograms(parsedWeight, props.unit), parsedFat, props.metric.id);
       props.onClose();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
+    } finally {
+      setSaving(false);
     }
   };
 
   return (
     <div class="sheet-backdrop" role="dialog" aria-modal="true" aria-label="Editar medición">
       <div class="sheet">
-        <SectionLabel text={weekLabel(dateFromDayKey(props.metric.day))} dot />
+        <SectionLabel text={`${formatShortDay(dateFromDayKey(props.metric.day))} · ${formatTime(new Date(props.metric.measuredAt))}`} dot />
         <div class="two-columns">
           <label class="field">
             <span class="field-label">PESO ({props.unit.toUpperCase()})</span>
@@ -274,8 +319,8 @@ function MetricEditor(props: { store: SaludStore; metric: BodyMetric; unit: Weig
           </label>
         </div>
         {error ? <p class="error-text">{error}</p> : null}
-        <button class="primary-button" onClick={save}>
-          Guardar
+        <button class="primary-button" onClick={save} disabled={saving}>
+          {saving ? "Guardando…" : "Guardar"}
         </button>
         {/* Las mediciones se corrigen, pero no se borran. */}
         <button class="secondary-button" onClick={props.onClose}>

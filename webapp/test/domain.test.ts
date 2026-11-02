@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { DESSERT_FRUIT_SWAPS, DIET, dessertComponents, exerciseTips, foodEmoji, inSeason, seasonalAlternatives, supplementsForMeal, TRAINING, weekPlan, workoutByKey } from "../src/domain/catalog";
+import { DESSERT_FRUIT_SWAPS, DIET, dessertComponents, dietForProfile, exerciseTips, foodEmoji, inSeason, seasonalAlternatives, supplementsForMeal, TRAINING, weekPlan, workoutByKey } from "../src/domain/catalog";
 import { formatLongDay, isoWeek, weekLabel } from "../src/domain/dates";
 import { buildSchedule } from "../src/domain/schedule";
+import { isWeighInTime } from "../src/domain/weighing";
 import { parseDecimal, parseInteger, toKilograms } from "../src/domain/numbers";
 import { dietAlternatives, householdApproximation, householdLabel, mealKeyForTime, suggestedWorkoutKey, targetSummary } from "../src/domain/planning";
 import {
@@ -15,6 +16,7 @@ import {
   volume,
   weeklyTotalVolume,
   weeklyVolume,
+  weeklyBodyMetrics,
   type ProgressRecord,
 } from "../src/domain/progress";
 import {
@@ -182,7 +184,7 @@ describe("planes transcritos", () => {
     expect(press?.painAlternative).toBe("Press plano máquina");
   });
 
-  it("cuatro comidas con las cantidades del PDF", () => {
+  it("el plan base conserva las cuatro comidas con las cantidades originales", () => {
     expect(DIET.meals.map((meal) => meal.name)).toEqual(["DESAYUNO", "COMIDA", "MERIENDA", "CENA"]);
     const texts = (mealIndex: number, kind: string) =>
       dietAlternatives(DIET.meals[mealIndex]?.categories.find((category) => category.kind === kind)?.alternatives ?? []).map(
@@ -196,6 +198,33 @@ describe("planes transcritos", () => {
     expect(texts(1, "carbohydrate")).toEqual(["Patata o boniato · 300 g", "Arroz o pasta · 75 g", "Ñoquis · 150 g"]);
     expect(texts(2, "protein").at(-1)).toBe("Pavo / jamón York · 90 g");
     expect(texts(3, "fat")).toEqual(["AOVE · 10 g", "Aguacate · 70 g"]);
+  });
+
+  it.each([
+    ["carlos", [[80, 80, 100], [500, 125, 250], [90, 90, 120], [500, 125]]],
+    ["cristian", [[90, 90, 120], [550, 140, 280], [90, 90, 120], [550, 140]]],
+  ] as const)("%s recibe sus propias raciones, sin reducir ninguna proteína", (profileId, carbGrams) => {
+    const plan = dietForProfile(profileId);
+    expect(plan.dessertMealKeys).toEqual(["cena"]);
+    expect(DIET.dessertMealKeys ?? ["comida", "cena"]).toEqual(["comida", "cena"]);
+    for (const [index, meal] of plan.meals.entries()) {
+      expect(meal.categories.find((category) => category.kind === "carbohydrate")!.alternatives.flat().map((food) => food.grams))
+        .toEqual(carbGrams[index]);
+      for (const category of meal.categories) {
+        const original = DIET.meals[index]!.categories.find((item) => item.key === category.key)!;
+        if (category.kind === "protein") {
+          const proteinGrams = category.alternatives.flat().map((food) => food.grams);
+          if (meal.key === "comida" || meal.key === "cena") expect(proteinGrams).toEqual([180, 150, 150]);
+          else expect(category).toEqual(original);
+          category.alternatives.flat().forEach((food, i) => {
+            const before = original.alternatives.flat()[i]!;
+            if (before.grams !== undefined) expect(food.grams).toBeGreaterThanOrEqual(before.grams);
+          });
+        } else if (category.kind !== "carbohydrate") expect(category).toEqual(original);
+      }
+    }
+    expect(plan.notes).toEqual(DIET.notes);
+    expect(dessertComponents(plan)).toEqual(dessertComponents(DIET));
   });
 });
 
@@ -236,9 +265,31 @@ describe("semana dinámica", () => {
     expect(keys(28, [done(25, pull!)])).toEqual([pull, null, leg, torso, null, null, push]);
   });
 
-  it("hoy lleva el siguiente entrenamiento aunque el plan marque descanso", () => {
-    expect(keys(28, [done(26, push!), done(27, pull!)])).toEqual([push, pull, leg, torso, null, null, push]);
-    expect(keys(26, [done(25, torso!)])).toEqual([null, torso, push, pull, null, leg, torso]);
+  it("hoy respeta el descanso después de PULL", () => {
+    expect(keys(28, [done(26, push!), done(27, pull!)])).toEqual([push, pull, null, leg, torso, null, null]);
+  });
+
+  it("PIERNA y TORSO van seguidos de dos descansos, PUSH, PULL y descanso", () => {
+    expect(keys(30, [done(28, leg!), done(29, torso!)])).toEqual([leg, torso, null, null, push, pull, null]);
+  });
+
+  it("los dos descansos transcurren antes de dejar PUSH pendiente, aunque no se abra la app", () => {
+    const completed = [done(28, leg!), done(29, torso!)];
+    expect(keys(31, completed).slice(2)).toEqual([null, push, pull, null, leg]);
+    expect(keys(32, completed).slice(2)).toEqual([push, pull, null, leg, torso]);
+    expect(keys(35, completed).slice(2)).toEqual([push, pull, null, leg, torso]);
+  });
+
+  it("adelantar PUSH al segundo descanso desplaza el resto desde el entrenamiento en curso", () => {
+    const schedule = buildSchedule(day(31), pattern, [done(28, leg!), done(29, torso!)], push!);
+    expect(schedule.map((item) => item.workoutKey)).toEqual([torso, null, push, pull, null, leg, torso]);
+    expect(schedule[2]?.status).toBe("today");
+  });
+
+  it("terminar el PUSH adelantado conserva el nuevo orden al día siguiente", () => {
+    const completed = [done(28, leg!), done(29, torso!), done(31, push!)];
+    expect(keys(31, completed)).toEqual([torso, null, push, pull, null, leg, torso]);
+    expect(keys(32, completed)).toEqual([null, push, pull, null, leg, torso, null]);
   });
 
   it("el entrenamiento EN CURSO pasa a hoy y el resto sigue desde él", () => {
@@ -356,6 +407,31 @@ describe("total semanal", () => {
 
   it("sin entrenamientos no hay puntos", () => {
     expect(weeklyTotalVolume([], new Date(2026, 9, 28), 12)).toEqual([]);
+  });
+});
+
+describe("media semanal del peso corporal", () => {
+  it.each([[6, 59, false], [7, 0, true], [11, 59, true], [12, 0, false], [18, 0, false]] as const)(
+    "horario de pesaje a las %s:%s", (hour, minute, allowed) => {
+      expect(isWeighInTime(new Date(2026, 9, 31, hour, minute))).toBe(allowed);
+    },
+  );
+  it("agrupa de lunes a domingo incluso al cambiar de año y no inventa pesajes ni grasa", () => {
+    const metric = (day: string, weightKg: number, bodyFatPercent: number | null = null) => ({
+      id: day, profileId: "carlos" as const, day, weightKg, bodyFatPercent,
+      measuredAt: `${day}T08:00:00.000Z`, updatedAt: `${day}T08:00:00.000Z`,
+    });
+    expect(weeklyBodyMetrics([])).toEqual([]);
+    expect(weeklyBodyMetrics([
+      metric("2026-12-27", 70),
+      metric("2026-12-28", 72, 18),
+      metric("2027-01-03", 74, 20),
+      metric("2027-01-04", 76),
+    ])).toEqual([
+      { week: "2026-12-21", weightKg: 70, bodyFatPercent: null, count: 1 },
+      { week: "2026-12-28", weightKg: 73, bodyFatPercent: 19, count: 2 },
+      { week: "2027-01-04", weightKg: 76, bodyFatPercent: null, count: 1 },
+    ]);
   });
 });
 

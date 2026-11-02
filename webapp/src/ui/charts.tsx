@@ -131,7 +131,7 @@ export function WeeklyBarChart(props: { points: ChartPoint[]; label: string; uni
 }
 
 /**
- * Peso corporal (eje Y izquierdo) y % de grasa (eje Y derecho) en la misma gráfica, una medición por semana;
+ * Medias semanales del peso corporal (eje Y izquierdo) y % de grasa (eje Y derecho);
  * el eje X lleva el número de semana del año.
  */
 export function BodyChart(props: { points: { date: Date; weight: number; fat: number | null }[]; unit: string; height?: number }) {
@@ -157,7 +157,7 @@ export function BodyChart(props: { points: { date: Date; weight: number; fat: nu
       class="chart body-chart"
       viewBox={`0 0 ${WIDTH} ${height}`}
       role="img"
-      aria-label={`Peso y grasa corporal: ${points.length} mediciones; la última, ${formatNumber(last.weight, 1)} ${props.unit}${last.fat === null ? "" : ` y ${formatNumber(last.fat, 1)} %`}`}
+      aria-label={`Peso y grasa corporal: ${points.length} medias semanales; la última, ${formatNumber(last.weight, 2)} ${props.unit}${last.fat === null ? "" : ` y ${formatNumber(last.fat, 1)} %`}`}
     >
       <g class="chart-axis">
         <text class="body-legend-weight" x={pad.left} y={10} text-anchor="start">
