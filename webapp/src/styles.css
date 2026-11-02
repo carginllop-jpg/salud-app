@@ -1357,7 +1357,7 @@ a {
 }
 
 .rest-timer-start {
-  font-size: 0.85em;
+  font-size: 1.15em;
 }
 
 /* Mientras corre la cuenta atrás, los botones dejan su hueco y encima va la cuenta atrás. */
@@ -1370,65 +1370,100 @@ a {
   padding-top: calc(env(safe-area-inset-top) + 60px);
 }
 
+/* Barra de la cuenta atrás: toda ella es el botón de parar. */
 .rest-timer {
   position: fixed;
   z-index: 30;
   top: calc(env(safe-area-inset-top) + 8px);
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 14px;
+  left: max(16px, env(safe-area-inset-left));
+  right: max(16px, env(safe-area-inset-right));
+  max-width: 608px;
+  margin: 0 auto;
   height: 44px;
-  padding: 0 5px 0 20px;
+  padding: 0;
+  overflow: hidden;
   border: 1.5px solid var(--accent);
   border-radius: 999px;
   background: var(--bg);
+  color: var(--fg);
   font-family: var(--mono);
   font-size: 1.25em;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
 
-.rest-timer-stop {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: var(--accent);
-}
-
-/* El botón se ve pequeño, pero se puede pulsar en 44 pt. */
-.rest-timer-stop {
-  position: relative;
-}
-
-.rest-timer-stop::after {
-  content: "";
+.rest-timer-layer {
   position: absolute;
-  inset: -5px;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
 }
 
-.rest-timer-stop span {
+.rest-timer-fill {
+  background: var(--accent);
+  color: var(--on-accent);
+  transition: clip-path 0.25s linear;
+}
+
+/* El cuadrado de parar, como en los reproductores de música. */
+.rest-timer-stop-icon {
   width: 12px;
   height: 12px;
   border-radius: 2px;
-  background: var(--on-accent);
+  background: currentColor;
 }
 
+/*
+ * Aviso al acabar: cuatro anillos translúcidos del color de los detalles que siguen las esquinas redondeadas de
+ * la pantalla del iPhone (unos 55 pt en los 14 Pro y 15 Pro) y se encienden de fuera hacia dentro, como una gota.
+ */
 .rest-timer-alarm {
+  --screen-radius: 55px;
+  --ring-gap: 16px;
   position: fixed;
   z-index: 40;
   inset: 0;
-  box-shadow: inset 0 0 0 12px var(--accent);
-  animation: rest-timer-blink 0.6s steps(1) infinite;
+  overflow: hidden;
 }
 
-@keyframes rest-timer-blink {
-  50% {
-    box-shadow: inset 0 0 0 12px transparent;
+.rest-timer-ring {
+  position: absolute;
+  inset: calc(var(--ring) * var(--ring-gap));
+  border: 5px solid var(--accent);
+  border-radius: max(12px, calc(var(--screen-radius) - var(--ring) * var(--ring-gap)));
+  box-shadow: 0 0 14px var(--accent), inset 0 0 14px var(--accent);
+  opacity: 0;
+  animation: rest-timer-ripple 1.4s ease-out infinite;
+  animation-delay: calc(var(--ring) * 0.16s);
+}
+
+.rest-timer-ring-0 {
+  --ring: 0;
+}
+
+.rest-timer-ring-1 {
+  --ring: 1;
+}
+
+.rest-timer-ring-2 {
+  --ring: 2;
+}
+
+.rest-timer-ring-3 {
+  --ring: 3;
+}
+
+@keyframes rest-timer-ripple {
+  0% {
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.55;
+  }
+  55%,
+  100% {
+    opacity: 0;
   }
 }

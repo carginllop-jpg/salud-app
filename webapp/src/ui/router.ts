@@ -42,15 +42,15 @@ export function parentOf(route: Route): Route {
 /** Pantallas desde las que se ha ido avanzando, para volver exactamente a la anterior. */
 const backStack: string[] = [];
 
+/**
+ * Cambia de pantalla sin añadir entradas al historial del navegador: la vuelta atrás la lleva `backStack`. Con
+ * entradas, el gesto de volver de iOS enseñaba una foto de la pantalla anterior tomada al salir de ella (p. ej.
+ * con el temporizador de descanso ya parado aún en marcha) hasta que se redibujaba.
+ */
 export function navigate(route: Route, options: { replace?: boolean } = {}): void {
-  const hash = routeHash(route);
   if (!options.replace) backStack.push(location.hash || "#/");
-  if (options.replace) {
-    history.replaceState(null, "", hash);
-    window.dispatchEvent(new HashChangeEvent("hashchange"));
-  } else {
-    location.hash = hash;
-  }
+  history.replaceState(null, "", routeHash(route));
+  window.dispatchEvent(new HashChangeEvent("hashchange"));
 }
 
 /**
@@ -101,6 +101,14 @@ export function closeSheetEntry(onClose: () => void): void {
 }
 
 if (typeof window !== "undefined") {
+  // Los enlaces internos («#/…», p. ej. las tarjetas del inicio) también cambian de pantalla sin entrada nueva.
+  document.addEventListener("click", (event) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href^="#"]') : null;
+    if (!link) return;
+    event.preventDefault();
+    navigate(parseRoute(link.getAttribute("href") ?? "#/"));
+  });
   window.addEventListener("popstate", () => {
     const close = sheetClose;
     sheetClose = null;

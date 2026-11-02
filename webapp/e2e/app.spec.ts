@@ -650,11 +650,12 @@ test("descanso: 1,5 o 3 min, visible en toda la app, se para y parpadea al acaba
   await chooseProfile(page, "cristian");
   await page.getByTestId("tile-training").click();
   await page.getByTestId("day-1").click();
-  // Parar: vuelve a los dos botones.
+  // Tocar cualquier punto de la barra la para y vuelven los dos botones.
   await page.getByTestId("rest-timer-180").click();
   await expect(page.getByTestId("rest-timer-buttons")).toHaveCount(0);
   await expect(page.getByTestId("rest-timer-time")).toHaveText("3:00");
-  await page.getByTestId("rest-timer-stop").click();
+  const bar = (await page.getByTestId("rest-timer").boundingBox())!;
+  await page.mouse.click(bar.x + 10, bar.y + bar.height / 2);
   await expect(page.getByTestId("rest-timer")).toHaveCount(0);
   await expect(page.getByTestId("rest-timer-buttons")).toBeVisible();
 
@@ -666,6 +667,8 @@ test("descanso: 1,5 o 3 min, visible en toda la app, se para y parpadea al acaba
   await expect(page.getByTestId("rest-timer-buttons")).toHaveCount(0);
   await page.clock.setFixedTime(new Date(MONDAY.getTime() + 60_000));
   await expect(page.getByTestId("rest-timer-time")).toHaveText("0:30");
+  // La barra se ha vaciado 2/3 por la izquierda.
+  await expect(page.getByTestId("rest-timer-fill")).toHaveAttribute("style", /inset\(0(px)? 0(px)? 0(px)? 66\.6/);
   // Al acabar parpadean los bordes hasta tocar la pantalla.
   await page.clock.setFixedTime(new Date(MONDAY.getTime() + 91_000));
   await expect(page.getByTestId("rest-timer-alarm")).toBeVisible();
@@ -708,7 +711,7 @@ test("sesión: OK tras el peso pasa a la serie siguiente y las rest-pause traen 
   for (const reps of await restPauseRows.locator('input[data-field="reps"]').all()) await expect(reps).toHaveValue("15");
 });
 
-test("tras cerrar la «i», el gesto de avanzar no deja una pantalla repetida al volver", async ({ page }) => {
+test("tras cerrar la «i», el gesto de avanzar no deja una pantalla repetida al volver; cambiar de pantalla no añade historial", async ({ page }) => {
   await page.goto("./");
   await chooseProfile(page, "cristian");
   await page.getByTestId("tile-training").click();
@@ -722,7 +725,10 @@ test("tras cerrar la «i», el gesto de avanzar no deja una pantalla repetida al
   await expect.poll(() => page.evaluate(() => (history.state as { sheet?: boolean } | null)?.sheet === true)).toBe(false);
   await page.waitForTimeout(300);
   await expect(page.getByTestId("exercise-info")).toHaveCount(0);
+  await expect(page).toHaveURL(/#\/workout\//);
   // Una sola vez atrás vuelve a ENTRENE.
-  await page.evaluate(() => history.back());
+  await swipe(page, "right");
   await expect(page).toHaveURL(/#\/training/);
+  // Sin entradas del navegador, iOS no tiene fotos de pantallas anteriores que enseñar al volver.
+  expect(await page.evaluate(() => history.length)).toBeLessThanOrEqual(3);
 });
