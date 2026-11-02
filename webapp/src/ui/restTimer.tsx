@@ -153,12 +153,68 @@ export function RestTimerOverlay() {
         data-own-swipe
         data-testid="rest-timer-alarm"
       >
-        {/* Cuatro anillos que se encienden de fuera hacia dentro, como la onda de una gota en el agua. */}
-        {[0, 1, 2, 3].map((ring) => (
-          <span key={ring} class={`rest-timer-ring rest-timer-ring-${ring}`} aria-hidden="true" />
-        ))}
+        <span class="rest-timer-frame" aria-hidden="true" />
+        <AngrySeal />
       </div>
     );
   }
   return null;
+}
+
+/**
+ * Foca enfadada que da latigazos hacia la pantalla para que sigas entrenando. Sin texto: solo el dibujo animado
+ * (el brazo con el látigo, el chasquido y una sacudida al golpear).
+ */
+function AngrySeal() {
+  return (
+    <div class="seal" aria-hidden="true" data-testid="rest-timer-seal">
+      <svg class="seal-svg" viewBox="0 0 220 220" width="240" height="240">
+        {/* Sombra */}
+        <ellipse cx="105" cy="200" rx="70" ry="9" fill="#000" opacity="0.18" />
+        {/* Aleta izquierda, apoyada */}
+        <path d="M48 160 C 22 170, 18 190, 40 192 C 56 193, 66 180, 70 168 Z" fill="#6f7c8a" />
+        {/* Cuerpo y cola */}
+        <path d="M60 120 C 40 160, 50 196, 105 198 C 160 200, 180 180, 176 150 C 172 122, 150 108, 105 106 C 85 106, 68 110, 60 120 Z" fill="#8494a5" />
+        <path d="M150 190 C 170 196, 196 194, 204 182 C 190 180, 178 176, 166 176 Z" fill="#6f7c8a" />
+        <ellipse cx="108" cy="160" rx="38" ry="30" fill="#b7c3cf" />
+        {/* Cabeza */}
+        <circle cx="105" cy="78" r="46" fill="#8494a5" />
+        {/* Cejas fruncidas */}
+        <path d="M66 52 L 98 64" stroke="#2b2f36" stroke-width="7" stroke-linecap="round" />
+        <path d="M144 52 L 112 64" stroke="#2b2f36" stroke-width="7" stroke-linecap="round" />
+        {/* Ojos */}
+        <ellipse cx="86" cy="74" rx="10" ry="11" fill="#fff" />
+        <ellipse cx="124" cy="74" rx="10" ry="11" fill="#fff" />
+        <circle class="seal-pupil" cx="88" cy="77" r="5.5" fill="#111" />
+        <circle class="seal-pupil" cx="122" cy="77" r="5.5" fill="#111" />
+        {/* Mejillas rojas de rabia */}
+        <ellipse cx="72" cy="96" rx="9" ry="5" fill="#e5484d" opacity="0.55" />
+        <ellipse cx="138" cy="96" rx="9" ry="5" fill="#e5484d" opacity="0.55" />
+        {/* Hocico, nariz, bigotes y boca enfadada */}
+        <ellipse cx="96" cy="98" rx="14" ry="11" fill="#b7c3cf" />
+        <ellipse cx="114" cy="98" rx="14" ry="11" fill="#b7c3cf" />
+        <ellipse cx="105" cy="89" rx="8" ry="5.5" fill="#1d2127" />
+        <g stroke="#2b2f36" stroke-width="2" stroke-linecap="round">
+          <path d="M84 96 L 58 90" />
+          <path d="M84 101 L 58 104" />
+          <path d="M126 96 L 152 90" />
+          <path d="M126 101 L 152 104" />
+        </g>
+        <path d="M95 113 Q 105 105, 115 113" stroke="#1d2127" stroke-width="3.5" fill="none" stroke-linecap="round" />
+        {/* Aleta derecha con el látigo: gira desde el hombro para golpear */}
+        <g class="seal-arm">
+          <path d="M148 128 C 160 112, 172 96, 182 88 C 190 84, 194 92, 188 100 C 178 114, 166 130, 156 138 Z" fill="#6f7c8a" />
+          <rect x="180" y="66" width="9" height="30" rx="4" transform="rotate(20 184 81)" fill="#7a4a21" />
+          <path class="seal-whip" d="M190 68 C 200 40, 182 16, 150 14 C 120 12, 96 26, 70 18 C 52 12, 40 4, 30 10" stroke="#5a3415" stroke-width="4" fill="none" stroke-linecap="round" />
+          {/* Chasquido al golpear */}
+          <g class="seal-crack" stroke="#ffd60a" stroke-width="5" stroke-linecap="round">
+            <path d="M30 10 L 6 0" />
+            <path d="M30 10 L 4 22" />
+            <path d="M30 10 L 22 -12" />
+            <path d="M30 10 L 46 -10" />
+          </g>
+        </g>
+      </svg>
+    </div>
+  );
 }

@@ -1416,54 +1416,104 @@ a {
 }
 
 /*
- * Aviso al acabar: cuatro anillos translúcidos del color de los detalles que siguen las esquinas redondeadas de
- * la pantalla del iPhone (unos 55 pt en los 14 Pro y 15 Pro) y se encienden de fuera hacia dentro, como una gota.
+ * Aviso al acabar: el borde de la pantalla parpadea grueso y opaco en el color de los detalles, siguiendo las
+ * esquinas redondeadas del iPhone (unos 55 pt en los 14 Pro y 15 Pro), y en medio una foca enfadada da latigazos.
  */
 .rest-timer-alarm {
-  --screen-radius: 55px;
-  --ring-gap: 16px;
   position: fixed;
   z-index: 40;
   inset: 0;
+  display: grid;
+  place-items: center;
   overflow: hidden;
 }
 
-.rest-timer-ring {
+.rest-timer-frame {
   position: absolute;
-  inset: calc(var(--ring) * var(--ring-gap));
-  border: 5px solid var(--accent);
-  border-radius: max(12px, calc(var(--screen-radius) - var(--ring) * var(--ring-gap)));
-  box-shadow: 0 0 14px var(--accent), inset 0 0 14px var(--accent);
-  opacity: 0;
-  animation: rest-timer-ripple 1.4s ease-out infinite;
-  animation-delay: calc(var(--ring) * 0.16s);
+  inset: 0;
+  border: 22px solid var(--accent);
+  border-radius: 55px;
+  /* Rellena también lo que queda fuera de las esquinas redondeadas. */
+  box-shadow: 0 0 0 60px var(--accent);
+  animation: rest-timer-blink 0.6s steps(1) infinite;
 }
 
-.rest-timer-ring-0 {
-  --ring: 0;
-}
-
-.rest-timer-ring-1 {
-  --ring: 1;
-}
-
-.rest-timer-ring-2 {
-  --ring: 2;
-}
-
-.rest-timer-ring-3 {
-  --ring: 3;
-}
-
-@keyframes rest-timer-ripple {
-  0% {
+@keyframes rest-timer-blink {
+  50% {
     opacity: 0;
   }
-  18% {
-    opacity: 0.55;
+}
+
+.seal {
+  animation: seal-shake 0.9s infinite;
+  filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.25));
+}
+
+.seal-svg {
+  display: block;
+  overflow: visible;
+}
+
+/* El brazo se echa atrás y golpea de golpe hacia la pantalla. */
+.seal-arm {
+  transform-box: view-box;
+  transform-origin: 152px 132px;
+  animation: seal-whip 0.9s infinite;
+}
+
+@keyframes seal-whip {
+  0% {
+    transform: rotate(-10deg);
+    animation-timing-function: ease-out;
   }
-  55%,
+  55% {
+    transform: rotate(-38deg);
+    animation-timing-function: cubic-bezier(0.7, 0, 1, 0.6);
+  }
+  68% {
+    transform: rotate(48deg) scale(1.25);
+    animation-timing-function: ease-in-out;
+  }
+  100% {
+    transform: rotate(-10deg);
+  }
+}
+
+.seal-crack {
+  transform-box: view-box;
+  transform-origin: 30px 10px;
+  opacity: 0;
+  animation: seal-crack 0.9s infinite;
+}
+
+@keyframes seal-crack {
+  0%,
+  64% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.3);
+  }
+  82%,
   100% {
     opacity: 0;
+    transform: scale(1.6);
+  }
+}
+
+/* Al golpear, toda la foca da un tirón hacia delante. */
+@keyframes seal-shake {
+  0%,
+  64%,
+  100% {
+    transform: none;
+  }
+  68% {
+    transform: translate(4px, 3px) scale(1.06) rotate(2deg);
+  }
+  74% {
+    transform: translate(-3px, -2px) scale(1.02) rotate(-1deg);
   }
 }

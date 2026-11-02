@@ -673,6 +673,9 @@ test("descanso: 1,5 o 3 min, visible en toda la app, se para y parpadea al acaba
   await page.clock.setFixedTime(new Date(MONDAY.getTime() + 91_000));
   await expect(page.getByTestId("rest-timer-alarm")).toBeVisible();
   await expect(page.getByTestId("rest-timer")).toHaveCount(0);
+  // Sin texto: solo la foca enfadada con el látigo.
+  await expect(page.getByTestId("rest-timer-seal")).toBeVisible();
+  await expect(page.getByTestId("rest-timer-alarm")).toHaveText("");
   await page.getByTestId("rest-timer-alarm").click();
   await expect(page.getByTestId("rest-timer-alarm")).toHaveCount(0);
   await expect(page.getByTestId("profile-name")).toBeVisible();
