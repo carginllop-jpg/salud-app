@@ -102,6 +102,31 @@ function shortNote(text: string): string {
 
 const isShortNote = (text: string) => text in SHORT_NOTES;
 
+// ---- Crudo y cocinado ----
+
+/**
+ * Peso cocinado por gramo del peso en que se pesa en el plan (orientativo): la carne y el pescado pierden
+ * agua (≈ ×0,75), la patata asada o al airfryer algo menos (≈ ×0,8) y el arroz y la pasta la absorben
+ * (≈ ×3 y ×2,5). Las legumbres del plan ya se pesan cocidas: se muestra su peso en seco (÷ 2,5).
+ */
+const COOKING: { pattern: RegExp; factors: number[]; plannedCooked?: boolean }[] = [
+  { pattern: /pechuga|merluza|carne|pescado|ternera|cerdo|salmón/i, factors: [0.75] },
+  { pattern: /patata|boniato/i, factors: [0.8] },
+  { pattern: /arroz o pasta/i, factors: [3, 2.5] },
+  { pattern: /legumbres/i, factors: [1 / 2.5], plannedCooked: true },
+];
+
+const roundToFive = (grams: number) => Math.max(5, Math.round(grams / 5) * 5);
+
+/** "cocinado 135 g", "cocinado 375/315 g" (arroz/pasta) o "crudo 60 g" (legumbres); `null` si no cambia al cocinar. */
+export function cookedWeightLabel(food: FoodSeed): string | null {
+  if (food.grams === undefined) return null;
+  const rule = COOKING.find((item) => item.pattern.test(food.food));
+  if (!rule) return null;
+  const grams = rule.factors.map((factor) => formatNumber(roundToFive(food.grams! * factor), 0)).join("/");
+  return `${rule.plannedCooked ? "crudo" : "cocinado"}${NBSP}${grams}${NBSP}g`;
+}
+
 /** Cantidad casera sin adornos: "1,3 cda". */
 export function shortHouseholdLabel(approximation: HouseholdApproximation): string {
   return householdLabel(approximation).replace(/^≈\s*/, "");
@@ -115,10 +140,13 @@ function componentInline(food: FoodSeed): string | null {
   const approximation = food.grams !== undefined ? householdApproximation(food.grams, food.gramsPerTablespoon, food.gramsPerTeaspoon) : null;
   const amount = approximation ? shortHouseholdLabel(approximation) : null;
   const condition = food.condition ? shortNote(food.condition) : null;
+  const cooked = cookedWeightLabel(food);
   const parts = [
     food.portion ?? null,
     condition && amount ? `${condition} ${amount}` : (condition ?? amount),
-    food.note && isShortNote(food.note) ? shortNote(food.note) : null,
+    // Con el peso cocinado al lado, «En crudo» sobra: el peso principal ya se entiende en crudo.
+    food.note && isShortNote(food.note) && !(cooked && food.note === "Peso en crudo.") ? shortNote(food.note) : null,
+    cooked,
   ].filter((item): item is string => item !== null);
   return parts.length > 0 ? parts.join(" · ") : null;
 }

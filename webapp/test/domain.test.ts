@@ -4,7 +4,7 @@ import { formatLongDay, isoWeek, weekLabel } from "../src/domain/dates";
 import { buildSchedule } from "../src/domain/schedule";
 import { isWeighInTime } from "../src/domain/weighing";
 import { parseDecimal, parseInteger, toKilograms } from "../src/domain/numbers";
-import { dietAlternatives, householdApproximation, householdLabel, mealKeyForTime, suggestedWorkoutKey, targetSummary } from "../src/domain/planning";
+import { cookedWeightLabel, dietAlternatives, householdApproximation, householdLabel, mealKeyForTime, suggestedWorkoutKey, targetSummary } from "../src/domain/planning";
 import {
   bestEstimatedOneRepMax,
   bestWeightForMovement,
@@ -432,6 +432,19 @@ describe("media semanal del peso corporal", () => {
       { week: "2026-12-28", weightKg: 73, bodyFatPercent: 19, count: 2 },
       { week: "2027-01-04", weightKg: 76, bodyFatPercent: null, count: 1 },
     ]);
+  });
+});
+
+describe("crudo y cocinado", () => {
+  const plain = (text: string | null) => text?.replace(/ /g, " ") ?? null;
+
+  it("el peso cocinado va en pequeño junto al crudo, sin «En crudo»", () => {
+    expect(plain(cookedWeightLabel({ food: "Pechuga / Merluza", grams: 180 }))).toBe("cocinado 135 g");
+    expect(plain(cookedWeightLabel({ food: "Arroz o pasta", grams: 125 }))).toBe("cocinado 375/315 g");
+    expect(plain(cookedWeightLabel({ food: "Legumbres", grams: 150 }))).toBe("crudo 60 g");
+    expect(cookedWeightLabel({ food: "Avena", grams: 60 })).toBeNull();
+    const carbs = dietAlternatives(DIET.meals[1]!.categories.find((category) => category.kind === "carbohydrate")!.alternatives);
+    expect(plain(carbs[1]!.portion)).toBe("cocinado 225/190 g");
   });
 });
 
