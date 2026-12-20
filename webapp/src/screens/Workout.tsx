@@ -5,7 +5,7 @@ import { dayKey, formatLongDay } from "../domain/dates";
 import { editableNumber, fromKilograms, parseDecimal, parseInteger, round, toKilograms } from "../domain/numbers";
 import { repsLabel } from "../domain/planning";
 import type { Profile, Session, SetEntry, SetLog, WeightUnit } from "../domain/types";
-import { validateWeightIncrease, ValidationError } from "../domain/validation";
+import { ValidationError } from "../domain/validation";
 import type { SaludStore } from "../data/store";
 import { useStore } from "../ui/context";
 import { Card, Empty, Screen, Tag } from "../ui/components";
@@ -141,11 +141,6 @@ export function Workout(props: { profile: Profile; sessionId: string }) {
     setTexts((all) => ({ ...all, [key]: next }));
     try {
       const entry = parseRow(next, unit);
-      if (field === "weight" && entry.weightKg !== null && session.workoutKey !== REST_WORKOUT_KEY) {
-        const usedAlternative = store.exerciseLog(session.id, exerciseKey)?.usedAlternative ?? false;
-        const previous = store.previousSets(session.profileId, exerciseKey, usedAlternative, session.id);
-        validateWeightIncrease(entry.weightKg, previous.flatMap((set) => (set.weightKg === null ? [] : [set.weightKg])), unit);
-      }
       const pendingSave = store.saveSet(session.id, exerciseKey, setNumber, entry);
       if (isRest) {
         setPendingSaves((count) => count + 1);

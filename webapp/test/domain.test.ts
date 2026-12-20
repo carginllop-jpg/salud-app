@@ -26,7 +26,6 @@ import {
   validateLiftedWeight,
   validateReps,
   validateSealEquivalent,
-  validateWeightIncrease,
 } from "../src/domain/validation";
 
 describe("fechas", () => {
@@ -200,10 +199,8 @@ describe("planes transcritos", () => {
     expect(texts(3, "fat")).toEqual(["AOVE · 10 g", "Aguacate · 70 g"]);
   });
 
-  it.each([
-    ["carlos", [[80, 80, 100], [500, 125, 250], [90, 90, 120], [500, 125]]],
-    ["cristian", [[90, 90, 120], [550, 140, 280], [90, 90, 120], [550, 140]]],
-  ] as const)("%s recibe sus propias raciones, sin reducir ninguna proteína", (profileId, carbGrams) => {
+  it.each(["carlos", "cristian"] as const)("%s sigue la dieta ajustada común, sin reducir ninguna proteína", (profileId) => {
+    const carbGrams = [[80, 80, 100], [500, 125, 250], [90, 90, 120], [500, 125, 250]];
     const plan = dietForProfile(profileId);
     expect(plan.dessertMealKeys).toEqual(["cena"]);
     expect(DIET.dessertMealKeys ?? ["comida", "cena"]).toEqual(["comida", "cena"]);
@@ -463,12 +460,6 @@ describe("nombres de alimentos", () => {
 });
 
 describe("sesión", () => {
-  it("el peso no sube más de un 15 % sobre el máximo de la sesión anterior", () => {
-    expect(() => validateWeightIncrease(92, [80, 75])).not.toThrow();
-    expect(() => validateWeightIncrease(92.5, [80, 75])).toThrow("Máximo +15 % sobre la sesión anterior: 92 kg.");
-    expect(() => validateWeightIncrease(500, [])).not.toThrow();
-  });
-
   it("todos los ejercicios tienen claves de técnica para la «i»", () => {
     for (const workout of TRAINING.workouts) {
       for (const exercise of workout.exercises) {

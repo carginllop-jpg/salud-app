@@ -490,25 +490,17 @@ const FOOD_RENAMES: Record<string, string> = {
   "Carne roja / pescado azul": "Ternera / Cerdo / Salmón",
 };
 
-/** Raciones ajustadas para Carlos. */
-const CARLOS_CARBOHYDRATE_PORTIONS: Record<string, Record<string, number>> = {
+/** Raciones ajustadas, comunes a los dos perfiles. */
+const CARBOHYDRATE_PORTIONS: Record<string, Record<string, number>> = {
   desayuno: { Avena: 80, Cereales: 80, Pan: 100 },
   comida: { "Patata o boniato": 500, "Arroz o pasta": 125, Ñoquis: 250 },
   merienda: { Avena: 90, Cereales: 90, Pan: 120 },
-  cena: { "Patata o boniato": 500, "Arroz o pasta": 125 },
+  cena: { "Patata o boniato": 500, "Arroz o pasta": 125, Ñoquis: 250 },
 };
 
-const CARLOS_PROTEIN_PORTIONS: Record<string, number> = {
+const PROTEIN_PORTIONS: Record<string, number> = {
   "Pechuga / Merluza": 180,
   "Ternera / Cerdo / Salmón": 150,
-};
-
-/** Cristian parte del plan de Carlos, con algo más de hidratos. */
-const CRISTIAN_CARBOHYDRATE_PORTIONS: Record<string, Record<string, number>> = {
-  desayuno: { Avena: 90, Cereales: 90, Pan: 120 },
-  comida: { "Patata o boniato": 550, "Arroz o pasta": 140, Ñoquis: 280 },
-  merienda: { Avena: 90, Cereales: 90, Pan: 120 },
-  cena: { "Patata o boniato": 550, "Arroz o pasta": 140 },
 };
 
 /** Pautas añadidas, más cortas que en el plan original. */
@@ -539,7 +531,7 @@ export const GREEN_VEGETABLE_OPTIONS = "Pimiento, acelga, espinaca, calabacín..
 
 /**
  * Añadidos del usuario al plan original (el JSON lo comparte la app nativa y no se toca):
- * kiwi, plátano y sandía o melón (en temporada) como fruta alternativa, opciones de verdura de hoja verde
+ * ñoquis en la cena, kiwi, plátano y sandía o melón (en temporada) como fruta alternativa, opciones de verdura de hoja verde
  * pautas más cortas y solo los suplementos con toma.
  */
 function withUserAdditions(plan: DietPlan): DietPlan {
@@ -557,6 +549,9 @@ function withUserAdditions(plan: DietPlan): DietPlan {
             alternative.map((food) => (FOOD_RENAMES[food.food] ? { ...food, food: FOOD_RENAMES[food.food]! } : food)),
           ),
         };
+        if (meal.key === "cena" && category.kind === "carbohydrate") {
+          return { ...renamed, alternatives: [...renamed.alternatives, [{ food: "Ñoquis", grams: 150 }]] };
+        }
         if (category.kind !== "fruitVegetable") return renamed;
         const alternatives = renamed.alternatives.map((alternative) =>
           alternative.map((food): FoodSeed => {
@@ -609,15 +604,11 @@ function withDietPortions(
   };
 }
 
-const CARLOS_DIET = withDietPortions(
-  { ...DIET, dessertMealKeys: ["cena"] },
-  CARLOS_CARBOHYDRATE_PORTIONS,
-  CARLOS_PROTEIN_PORTIONS,
-);
-const CRISTIAN_DIET = withDietPortions(CARLOS_DIET, CRISTIAN_CARBOHYDRATE_PORTIONS);
+const ADJUSTED_DIET = withDietPortions({ ...DIET, dessertMealKeys: ["cena"] }, CARBOHYDRATE_PORTIONS, PROTEIN_PORTIONS);
 
-export function dietForProfile(profileId: ProfileId): DietPlan {
-  return profileId === "carlos" ? CARLOS_DIET : CRISTIAN_DIET;
+/** Los dos perfiles siguen la misma dieta. */
+export function dietForProfile(_profileId: ProfileId): DietPlan {
+  return ADJUSTED_DIET;
 }
 
 /**

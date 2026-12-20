@@ -225,6 +225,11 @@ export function Tag(props: { text: string; filled?: boolean }) {
   return <span class={`tag${props.filled ? " tag-filled" : ""}`}>{props.text.toUpperCase()}</span>;
 }
 
+/** Tiempo que hay que mantener pulsado un globo para que cuente como pulsación larga. */
+const HOLD_MS = 500;
+/** Si el dedo se mueve más que esto, es un desplazamiento y no una pulsación larga. */
+const HOLD_MAX_MOVE = 10;
+
 export function ChipPicker<T extends string>(props: {
   options: readonly { id: T; label: string }[];
   value: T;
@@ -233,7 +238,42 @@ export function ChipPicker<T extends string>(props: {
   testId?: string;
   /** «outline»: la opción elegida se rodea y se escribe en el color de los detalles, sin rellenar el fondo. */
   variant?: "outline";
+  /** Mantener pulsada una opción. Entonces no se elige: solo se llama a `onHold`. */
+  onHold?: (value: T) => void;
+  /** Opción marcada en rojo, con lo que se lee en VoiceOver tras su nombre. */
+  marked?: { id: T; description: string } | null;
 }) {
+  const { onHold, marked } = props;
+  const hold = useRef<{ timer: number; x: number; y: number } | null>(null);
+  // Al soltar tras una pulsación larga llega también un `click`, que no debe elegir la opción.
+  const held = useRef(false);
+  const cancelHold = () => {
+    if (hold.current) window.clearTimeout(hold.current.timer);
+    hold.current = null;
+  };
+  useEffect(() => cancelHold, []);
+  const holdHandlers = (id: T) =>
+    onHold && {
+      onPointerDown: (event: PointerEvent) => {
+        cancelHold();
+        held.current = false;
+        if (event.button !== 0 || !event.isPrimary) return;
+        const timer = window.setTimeout(() => {
+          hold.current = null;
+          held.current = true;
+          onHold(id);
+        }, HOLD_MS);
+        hold.current = { timer, x: event.clientX, y: event.clientY };
+      },
+      onPointerMove: (event: PointerEvent) => {
+        const origin = hold.current;
+        if (origin && Math.hypot(event.clientX - origin.x, event.clientY - origin.y) > HOLD_MAX_MOVE) cancelHold();
+      },
+      onPointerUp: cancelHold,
+      onPointerLeave: cancelHold,
+      onPointerCancel: cancelHold,
+      onContextMenu: (event: Event) => event.preventDefault(),
+    };
   return (
     <div class={`chips${props.variant === "outline" ? " chips-outline" : ""}`} role="radiogroup" aria-label={props.label}>
       {props.options.map((option) => (
@@ -241,8 +281,13 @@ export function ChipPicker<T extends string>(props: {
           key={option.id}
           role="radio"
           aria-checked={option.id === props.value}
-          class={`chip${option.id === props.value ? " chip-selected" : ""}`}
-          onClick={() => props.onChange(option.id)}
+          aria-label={option.id === marked?.id ? `${option.label}, ${marked.description}` : undefined}
+          class={`chip${option.id === props.value ? " chip-selected" : ""}${option.id === marked?.id ? " chip-marked" : ""}${onHold ? " chip-hold" : ""}`}
+          onClick={() => {
+            if (held.current) held.current = false;
+            else props.onChange(option.id);
+          }}
+          {...holdHandlers(option.id)}
           data-testid={props.testId ? `${props.testId}-${option.id}` : undefined}
         >
           {option.label}

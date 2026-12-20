@@ -157,7 +157,7 @@ for (const profile of ["carlos", "cristian"] as const) {
   });
 }
 
-test("sesión: reps por defecto, peso anterior, +15 %, porcentaje y acabados al final", async ({ page }) => {
+test("sesión: reps por defecto, peso anterior, porcentaje y acabados al final", async ({ page }) => {
   await page.goto("./");
   await chooseProfile(page, "cristian");
   await page.getByTestId("tile-training").click();
@@ -181,7 +181,7 @@ test("sesión: reps por defecto, peso anterior, +15 %, porcentaje y acabados al 
   await expect(page.getByTestId("weight-0-1")).toHaveValue("85");
 });
 
-test("peso anterior pulsable y máximo +15 %", async ({ page }) => {
+test("peso anterior pulsable y sin tope de subida", async ({ page }) => {
   await page.goto("./");
   await chooseProfile(page, "cristian");
   await page.getByTestId("tile-training").click();
@@ -196,9 +196,7 @@ test("peso anterior pulsable y máximo +15 %", async ({ page }) => {
   await page.getByTestId("previous-0-1").click();
   await expect(page.getByTestId("weight-0-1")).toHaveValue("80");
   await expect(page.getByTestId("previous-0-1")).toHaveClass(/previous-used/);
-  await page.getByTestId("weight-0-1").fill("93");
-  await expect(page.locator(".set-error").first()).toContainText("Máximo +15 %");
-  await page.getByTestId("weight-0-1").fill("92");
+  await page.getByTestId("weight-0-1").fill("120");
   await expect(page.locator(".set-error")).toHaveCount(0);
 });
 
@@ -350,8 +348,52 @@ test("la dieta muestra las cuatro comidas con sus cantidades", async ({ page }) 
   await page.getByTestId("tile-diet").click();
   await expect(page.getByText("2 huevos + Claras · 100 g")).toBeVisible();
   await page.getByTestId("meal-cena").click();
-  await expect(page.getByText("Patata o boniato · 550 g")).toBeVisible();
-  await expect(page.getByText("Ñoquis · 280 g")).toHaveCount(0);
+  await expect(page.getByText("Patata o boniato · 500 g")).toBeVisible();
+  await expect(page.getByText("Ñoquis · 250 g")).toBeVisible();
+});
+
+test("mantener pulsada una comida la salta hoy y reparte sus calorías", async ({ page }) => {
+  await page.goto("./");
+  await chooseProfile(page, "carlos");
+  await page.getByTestId("tile-diet").click();
+  const comida = page.getByTestId("meal-comida");
+  const hold = async (testId: string) => {
+    const box = (await page.getByTestId(testId).boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.clock.runFor(600);
+    await page.mouse.up();
+  };
+  await expect(page.getByText("Avena · 80 g")).toBeVisible();
+  await hold("meal-comida");
+  // Se marca en rojo sin cambiar de comida, y la que se está viendo ya sale recalculada.
+  await expect(comida).toHaveCSS("background-color", "rgb(215, 20, 26)");
+  await expect(comida).toHaveAccessibleName("COMIDA, saltada hoy");
+  await expect(page.getByTestId("meal-desayuno")).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByTestId("skipped-note")).toContainText("sin COMIDA");
+  await expect(page.getByText("Avena · 80 g")).toHaveCount(0);
+
+  // Un toque normal sigue eligiendo comida; la saltada conserva sus cantidades.
+  await comida.click();
+  await expect(comida).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByText("Arroz o pasta · 125 g")).toBeVisible();
+
+  // Se conserva al recargar, pero al día siguiente el plan vuelve a ser el normal.
+  await page.reload();
+  await expect(comida).toHaveClass(/chip-marked/);
+  // Mantener pulsada otra cambia cuál se salta; repetir en la misma la recupera.
+  await hold("meal-cena");
+  await expect(comida).not.toHaveClass(/chip-marked/);
+  await expect(page.getByTestId("meal-cena")).toHaveClass(/chip-marked/);
+  await hold("meal-cena");
+  await expect(page.locator(".chip-marked")).toHaveCount(0);
+  await expect(page.getByTestId("skipped-note")).toHaveCount(0);
+
+  await hold("meal-comida");
+  await page.clock.setFixedTime(new Date(2026, 9, 27, 10));
+  await page.reload();
+  await expect(comida).toBeVisible();
+  await expect(page.locator(".chip-marked")).toHaveCount(0);
 });
 
 test("en COMIDA la barra de comidas queda fija y deslizar cambia de comida", async ({ page }) => {
@@ -674,7 +716,7 @@ test("descanso: 1,5 o 3 min, visible en toda la app, se para y parpadea al acaba
   await expect(page.getByTestId("rest-timer-alarm")).toBeVisible();
   await expect(page.getByTestId("rest-timer")).toHaveCount(0);
   // Sin texto: solo la foca enfadada con el látigo.
-  await expect(page.getByTestId("rest-timer-seal")).toBeVisible();
+  await expect(page.locator(".rest-timer-flash")).toBeAttached();
   await expect(page.getByTestId("rest-timer-alarm")).toHaveText("");
   await page.getByTestId("rest-timer-alarm").click();
   await expect(page.getByTestId("rest-timer-alarm")).toHaveCount(0);

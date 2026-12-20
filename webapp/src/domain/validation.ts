@@ -1,6 +1,3 @@
-import { formatNumber, fromKilograms } from "./numbers";
-import type { WeightUnit } from "./types";
-
 export const LIMITS = {
   liftedWeightKg: { min: 0, max: 1000 },
   reps: { min: 0, max: 100 },
@@ -12,8 +9,6 @@ export const LIMITS = {
   importedBodyWeightKg: { min: 20, max: 400 },
   bodyFatPercent: { min: 1, max: 75 },
   sealEquivalentKg: { min: 1, max: 5000 },
-  /** Subida máxima del peso de un ejercicio respecto a la sesión anterior. */
-  weightIncrease: 0.15,
 } as const;
 
 export class ValidationError extends Error {
@@ -30,15 +25,6 @@ function inRange(value: number, limit: { min: number; max: number }): boolean {
 export function validateLiftedWeight(value: number | null): void {
   if (value !== null && !inRange(value, LIMITS.liftedWeightKg)) {
     throw new ValidationError("El peso debe estar entre 0 y 1000 kg.");
-  }
-}
-
-/** El peso no puede subir más de un 15 % sobre el máximo de la sesión anterior del ejercicio. */
-export function validateWeightIncrease(weightKg: number, previousKg: readonly number[], unit: WeightUnit = "kg"): void {
-  if (previousKg.length === 0) return;
-  const allowed = Math.max(...previousKg) * (1 + LIMITS.weightIncrease);
-  if (weightKg > allowed + 1e-9) {
-    throw new ValidationError(`Máximo +15 % sobre la sesión anterior: ${formatNumber(fromKilograms(allowed, unit), 1)} ${unit}.`);
   }
 }
 

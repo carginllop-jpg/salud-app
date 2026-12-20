@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import {
   DESSERT_FRUIT_SWAPS,
   dietForProfile,
@@ -11,6 +11,8 @@ import {
   type DietNoteSeed,
   type DietPlan,
 } from "../domain/catalog";
+import { setSkippedMeal, skippedMeal } from "../data/skippedMeal";
+import { compensateSkippedMeal, mealKcal } from "../domain/compensation";
 import { dietAlternatives, householdApproximation, mealKeyForTime, shortHouseholdLabel } from "../domain/planning";
 import type { Profile } from "../domain/types";
 import { Card, ChipPicker, SectionLabel, Screen } from "../ui/components";
@@ -111,15 +113,37 @@ function DessertCard(props: { date: Date; plan: DietPlan }) {
   );
 }
 
+/** Aviso de la comida saltada hoy: en ella, qué pasa con sus calorías; en las demás, por qué cambian las cantidades. */
+function SkippedNote(props: { plan: DietPlan; skippedKey: string; skippedName: string; isSkipped: boolean }) {
+  const kcal = Math.round(mealKcal(props.plan, props.skippedKey) / 10) * 10;
+  return (
+    <p class="skipped-note" role="status" data-testid="skipped-note">
+      {props.isSkipped
+        ? `Saltada hoy: sus ≈ ${kcal} kcal van a las demás comidas. Mantén pulsado para recuperarla.`
+        : `Cantidades de hoy, sin ${props.skippedName}: ≈ ${kcal} kcal repartidas.`}
+    </p>
+  );
+}
+
 export function Diet(props: { profile: Profile }) {
-  const plan = dietForProfile(props.profile.id);
+  const today = new Date();
+  const [, refresh] = useState(0);
+  // Al volver a la app puede ser ya otro día, y la comida saltada solo vale para el suyo.
+  useEffect(() => {
+    const onVisible = () => refresh((count) => count + 1);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, []);
+  const basePlan = dietForProfile(props.profile.id);
+  const skippedKey = skippedMeal(props.profile.id, today);
+  const skipped = basePlan.meals.find((item) => item.key === skippedKey);
+  const plan = compensateSkippedMeal(basePlan, skippedKey);
   // Se abre en la comida que toca según la hora.
   const [mealKey, setMealKey] = useState(() => {
     const current = mealKeyForTime(new Date());
     return plan.meals.some((meal) => meal.key === current) ? current : (plan.meals[0]?.key ?? "");
   });
   const meal = plan.meals.find((item) => item.key === mealKey);
-  const today = new Date();
   const section = (name: string) => plan.notes.filter((note) => note.section === name);
   const route = { name: "diet" } as const;
   const index = plan.meals.findIndex((item) => item.key === mealKey);
@@ -129,6 +153,13 @@ export function Diet(props: { profile: Profile }) {
     setMealKey(key);
     window.scrollTo(0, 0);
   };
+
+  /** Mantener pulsada una comida la salta hoy; si ya estaba saltada, la recupera. */
+  const toggleSkipped = (key: string) => {
+    setSkippedMeal(props.profile.id, key === skippedKey ? null : key, new Date());
+    refresh((count) => count + 1);
+  };
+  const isSkipped = skipped !== undefined && skipped.key === mealKey;
 
   // Arrastrar a la izquierda pasa a la comida siguiente y a la derecha a la anterior, en bucle (de la cena al
   // desayuno y al revés). Solo desde el borde izquierdo se vuelve al menú principal.
@@ -153,11 +184,14 @@ export function Diet(props: { profile: Profile }) {
           value={mealKey}
           onChange={selectMeal}
           variant="outline"
+          onHold={toggleSkipped}
+          marked={skipped ? { id: skipped.key, description: "saltada hoy" } : null}
           testId="meal"
         />
       }
     >
-      <div class="stack" data-testid="diet-swipe">
+      <div class={`stack${isSkipped ? " meal-skipped" : ""}`} data-testid="diet-swipe">
+        {skipped ? <SkippedNote plan={basePlan} skippedName={skipped.name} skippedKey={skipped.key} isSkipped={isSkipped} /> : null}
         {meal ? (
           <>
             {meal.categories.map((category) => {
