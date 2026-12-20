@@ -5,7 +5,16 @@ import type { ProfileId } from "../domain/types";
 // Se guarda en este iPhone, aparte de los registros: no va a la copia en la nube.
 const STORAGE_KEY = "salud.skippedMeal";
 
-type SkippedMeals = Partial<Record<ProfileId, { day: string; mealKey: string }>>;
+export interface SkippedMeal {
+  mealKey: string;
+  /**
+   * Comidas que quedaban al marcarla, entre las que se reparten sus calorías. Se fijan entonces: si se recalculasen
+   * con la hora, al avanzar el día se volvería a repartir lo que ya se comió de más en una comida anterior.
+   */
+  sharedKeys: string[];
+}
+
+type SkippedMeals = Partial<Record<ProfileId, SkippedMeal & { day: string }>>;
 
 function load(): SkippedMeals {
   try {
@@ -18,13 +27,13 @@ function load(): SkippedMeals {
 
 let skippedMeals = load();
 
-export function skippedMeal(profileId: ProfileId, today: Date): string | null {
+export function skippedMeal(profileId: ProfileId, today: Date): SkippedMeal | null {
   const entry = skippedMeals[profileId];
-  return entry && entry.day === dayKey(today) ? entry.mealKey : null;
+  return entry && entry.day === dayKey(today) && Array.isArray(entry.sharedKeys) ? entry : null;
 }
 
-export function setSkippedMeal(profileId: ProfileId, mealKey: string | null, today: Date): void {
-  skippedMeals = { ...skippedMeals, [profileId]: mealKey === null ? undefined : { day: dayKey(today), mealKey } };
+export function setSkippedMeal(profileId: ProfileId, meal: SkippedMeal | null, today: Date): void {
+  skippedMeals = { ...skippedMeals, [profileId]: meal === null ? undefined : { ...meal, day: dayKey(today) } };
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(skippedMeals));
   } catch {

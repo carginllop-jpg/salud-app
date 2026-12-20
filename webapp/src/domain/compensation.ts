@@ -1,5 +1,6 @@
-// Comida saltada: sus calorías se reparten entre las demás comidas del día.
+// Comida saltada: sus calorías se reparten entre las comidas que quedan del día.
 import { dessertComponents, type DietPlan, type FoodCategoryKind, type FoodSeed, type MealSeed } from "./catalog";
+import { mealKeyForTime } from "./planning";
 
 /** kcal orientativas por 100 g, en el mismo estado (crudo, cocido…) en que se pesa cada alimento en el plan. El orden importa. */
 const KCAL_PER_100_G: [RegExp, number][] = [
@@ -99,15 +100,15 @@ function scaleAlternative(foods: FoodSeed[], factor: number, kind: FoodCategoryK
 }
 
 /**
- * Plan del día sin la comida saltada. La proteína y la grasa perdidas pasan a la proteína y la grasa de las demás
- * comidas; los hidratos, junto con la fruta, la verdura y el postre, pasan a los hidratos. Cada apartado sube en la
- * misma proporción en todas las comidas, así ninguna ración baja. La fruta, la verdura y el postre no cambian.
- * La comida saltada conserva sus cantidades originales.
+ * Plan del día sin la comida saltada. La proteína y la grasa perdidas pasan a la proteína y la grasa de las comidas
+ * de `sharedKeys`; los hidratos, junto con la fruta, la verdura y el postre, pasan a los hidratos. Cada apartado sube
+ * en la misma proporción en todas ellas, así ninguna ración baja. La fruta, la verdura y el postre no cambian.
+ * La comida saltada y las que no reciben nada conservan sus cantidades originales.
  */
-export function compensateSkippedMeal(plan: DietPlan, skippedKey: string | null): DietPlan {
+export function compensateSkippedMeal(plan: DietPlan, skippedKey: string | null, sharedKeys: readonly string[]): DietPlan {
   const skipped = plan.meals.find((meal) => meal.key === skippedKey);
-  if (!skipped) return plan;
-  const others = plan.meals.filter((meal) => meal !== skipped);
+  const others = plan.meals.filter((meal) => meal !== skipped && sharedKeys.includes(meal.key));
+  if (!skipped || others.length === 0) return plan;
   const factor = (kind: FoodCategoryKind, lostKcal: number) =>
     1 + lostKcal / others.reduce((sum, meal) => sum + kindKcal(meal, kind), 0);
   const factors: Partial<Record<FoodCategoryKind, number>> = {
@@ -121,7 +122,7 @@ export function compensateSkippedMeal(plan: DietPlan, skippedKey: string | null)
   return {
     ...plan,
     meals: plan.meals.map((meal) =>
-      meal === skipped
+      !others.includes(meal)
         ? meal
         : {
             ...meal,
@@ -133,4 +134,10 @@ export function compensateSkippedMeal(plan: DietPlan, skippedKey: string | null)
           },
     ),
   };
+}
+
+/** Comidas que quedan a esta hora (la de ahora incluida), sin contar la que se salta. */
+export function remainingMeals(plan: DietPlan, skippedKey: string, now: Date): string[] {
+  const keys = plan.meals.map((meal) => meal.key);
+  return keys.slice(Math.max(0, keys.indexOf(mealKeyForTime(now)))).filter((key) => key !== skippedKey);
 }

@@ -394,6 +394,22 @@ test("mantener pulsada una comida la salta hoy y reparte sus calorías", async (
   await page.reload();
   await expect(comida).toBeVisible();
   await expect(page.locator(".chip-marked")).toHaveCount(0);
+
+  // A las 17:00 solo quedan merienda y cena, y el reparto no cambia aunque pase el tiempo.
+  await page.clock.setFixedTime(new Date(2026, 9, 27, 17));
+  await page.reload();
+  await hold("meal-comida");
+  await comida.click();
+  await expect(page.getByTestId("skipped-note")).toContainText("van a MERIENDA y CENA");
+  await page.getByTestId("meal-desayuno").click();
+  await expect(page.getByText("Avena · 80 g")).toBeVisible();
+  await expect(page.getByTestId("skipped-note")).toHaveCount(0);
+  await page.getByTestId("meal-cena").click();
+  const rice = await page.getByText(/^Arroz o pasta/).textContent();
+  expect(rice).not.toContain("125 g");
+  await page.clock.setFixedTime(new Date(2026, 9, 27, 21));
+  await page.reload();
+  await expect(page.getByText(/^Arroz o pasta/)).toHaveText(rice!);
 });
 
 test("en COMIDA la barra de comidas queda fija y deslizar cambia de comida", async ({ page }) => {

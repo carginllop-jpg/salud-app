@@ -10,9 +10,10 @@ import {
   supplementsForMeal,
   type DietNoteSeed,
   type DietPlan,
+  type MealSeed,
 } from "../domain/catalog";
 import { setSkippedMeal, skippedMeal } from "../data/skippedMeal";
-import { compensateSkippedMeal, mealKcal } from "../domain/compensation";
+import { compensateSkippedMeal, mealKcal, remainingMeals } from "../domain/compensation";
 import { dietAlternatives, householdApproximation, mealKeyForTime, shortHouseholdLabel } from "../domain/planning";
 import type { Profile } from "../domain/types";
 import { Card, ChipPicker, SectionLabel, Screen } from "../ui/components";
@@ -113,14 +114,20 @@ function DessertCard(props: { date: Date; plan: DietPlan }) {
   );
 }
 
-/** Aviso de la comida saltada hoy: en ella, qué pasa con sus calorías; en las demás, por qué cambian las cantidades. */
-function SkippedNote(props: { plan: DietPlan; skippedKey: string; skippedName: string; isSkipped: boolean }) {
-  const kcal = Math.round(mealKcal(props.plan, props.skippedKey) / 10) * 10;
+const mealList = new Intl.ListFormat("es-ES", { type: "conjunction" });
+
+/** Aviso de la comida saltada hoy: en ella, a dónde van sus calorías; en las que las reciben, por qué cambian las cantidades. */
+function SkippedNote(props: { plan: DietPlan; skipped: MealSeed; shared: MealSeed[]; isSkipped: boolean }) {
+  const kcal = Math.round(mealKcal(props.plan, props.skipped.key) / 10) * 10;
+  const skippedText =
+    props.shared.length > 0
+      ? `Saltada hoy: sus ≈ ${kcal} kcal van a ${mealList.format(props.shared.map((meal) => meal.name))}.`
+      : `Saltada hoy: ya no quedan comidas para repartir sus ≈ ${kcal} kcal.`;
   return (
     <p class="skipped-note" role="status" data-testid="skipped-note">
       {props.isSkipped
-        ? `Saltada hoy: sus ≈ ${kcal} kcal van a las demás comidas. Mantén pulsado para recuperarla.`
-        : `Cantidades de hoy, sin ${props.skippedName}: ≈ ${kcal} kcal repartidas.`}
+        ? `${skippedText} Mantén pulsado para recuperarla.`
+        : `Cantidades de hoy, sin ${props.skipped.name}: ≈ ${kcal} kcal repartidas.`}
     </p>
   );
 }
@@ -135,9 +142,10 @@ export function Diet(props: { profile: Profile }) {
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, []);
   const basePlan = dietForProfile(props.profile.id);
-  const skippedKey = skippedMeal(props.profile.id, today);
-  const skipped = basePlan.meals.find((item) => item.key === skippedKey);
-  const plan = compensateSkippedMeal(basePlan, skippedKey);
+  const skip = skippedMeal(props.profile.id, today);
+  const skipped = basePlan.meals.find((item) => item.key === skip?.mealKey);
+  const shared = basePlan.meals.filter((item) => skip?.sharedKeys.includes(item.key));
+  const plan = compensateSkippedMeal(basePlan, skip?.mealKey ?? null, skip?.sharedKeys ?? []);
   // Se abre en la comida que toca según la hora.
   const [mealKey, setMealKey] = useState(() => {
     const current = mealKeyForTime(new Date());
@@ -156,7 +164,9 @@ export function Diet(props: { profile: Profile }) {
 
   /** Mantener pulsada una comida la salta hoy; si ya estaba saltada, la recupera. */
   const toggleSkipped = (key: string) => {
-    setSkippedMeal(props.profile.id, key === skippedKey ? null : key, new Date());
+    const now = new Date();
+    const next = key === skip?.mealKey ? null : { mealKey: key, sharedKeys: remainingMeals(basePlan, key, now) };
+    setSkippedMeal(props.profile.id, next, now);
     refresh((count) => count + 1);
   };
   const isSkipped = skipped !== undefined && skipped.key === mealKey;
@@ -191,7 +201,9 @@ export function Diet(props: { profile: Profile }) {
       }
     >
       <div class={`stack${isSkipped ? " meal-skipped" : ""}`} data-testid="diet-swipe">
-        {skipped ? <SkippedNote plan={basePlan} skippedName={skipped.name} skippedKey={skipped.key} isSkipped={isSkipped} /> : null}
+        {skipped && (isSkipped || shared.some((item) => item.key === mealKey)) ? (
+          <SkippedNote plan={basePlan} skipped={skipped} shared={shared} isSkipped={isSkipped} />
+        ) : null}
         {meal ? (
           <>
             {meal.categories.map((category) => {
