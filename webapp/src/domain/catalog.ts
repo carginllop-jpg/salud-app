@@ -690,7 +690,7 @@ const FOOD_EMOJI: [RegExp, string][] = [
   [/kiwi/i, "🥝"],
   [/plátano/i, "🍌"],
   [/sandía|melón/i, "🍉"],
-  [/hoja verde|verdura/i, "🫑"],
+  [/hoja verde|verdura/i, "🥦"],
   [/whey|vegan protein/i, "🥤"],
   [/queso|yogur|kéfir/i, "🥛"],
   [/pavo|jamón/i, "🥓"],
